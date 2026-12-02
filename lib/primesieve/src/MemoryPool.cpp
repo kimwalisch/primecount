@@ -1,14 +1,8 @@
 ///
 /// @file   MemoryPool.cpp
-/// @brief  EratMedium and EratBig may use millions of buckets for
-///         storing the sieving primes that are required to cross off
-///         multiples. As many memory allocations/deallocations are
-///         bad for performance the MemoryPool initially allocates a
-///         large number of buckets (using a single memory allocation)
-///         and puts the buckets into its stock. The MemoryPool can
-///         then serve buckets to EratMedium and EratBig without
-///         doing any memory allocation as long as the MemoryPool's
-///         stock is not empty.
+/// @brief  MemoryPool supplies EratSmall, EratMedium and EratBig
+///         with buckets for storing sieving primes. It reuses freed
+///         buckets and allocates a new batch when its stock is empty.
 ///
 /// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
 ///
@@ -32,41 +26,25 @@ namespace primesieve {
 
 void MemoryPool::updateAllocCount()
 {
-  std::size_t allocationNr = memory_.size() + 1;
-
-  if (allocationNr == 1)
+  if (memory_.capacity() == 0)
   {
-    // Default number of buckets for the 1st allocation.
-    // EratMedium requires exactly 73 buckets for small sieving limits.
-    // EratMedium requires one bucket for each of its 64 bucket lists
-    // and an additional 8 buckets whilst sieving. We likely also waste
-    // 1 bucket in order to align all our buckets' memory addresses to
-    // power of 2 boundaries: &bucket % sizeof(Bucket) == 0.
-    count_ = 73;
-
-    // 64 MemoryPool allocations (per thread)
-    // are enough to sieve up to 9e17.
+    // Avoid early reallocations of the vector
+    // that tracks memory blocks.
     memory_.reserve(64);
   }
-  else if (allocationNr == 2)
-  {
-    // The 1st allocation allocates a fairly large number of buckets
-    // (73) to initialize the EratMedium.cpp algorithm. For the 2nd
-    // allocation we set the number of buckets to a smaller value
-    // (count_ / 4) to reduce the memory usage.
-    std::size_t minBuckets = 16;
-    count_ = std::max(minBuckets, count_ / 4);
-  }
-  else
-  {
-    // From the 3rd allocation onwards, we slowly increase the number
-    // of buckets to allocate. Increasing the number of buckets
-    // reduces the number of allocations, but on the other hand also
-    // adds some memory usage overhead.
-    count_ += count_ / 8;
-    std::size_t maxCount = config::MAX_ALLOC_BYTES / sizeof(Bucket);
-    count_ = std::min(count_, maxCount);
-  }
+
+  // Sieving up to 10^10 usually needs <= 32 buckets:
+  // about 10 each for EratSmall, SievingPrimes' EratSmall
+  // and EratMedium, plus a few when multi-threading.
+  // Hence the first 3 allocations provide 10, 10 and 12
+  // buckets, then we grow by 1/8 of the total. Each
+  // allocation includes one extra bucket for alignment.
+  std::size_t minCount = (memory_.size() == 2) ? 12 : 10;
+  std::size_t growth = totalCount_ / 8;
+  std::size_t maxCount = config::MAX_ALLOC_BYTES / sizeof(Bucket);
+
+  count_ = std::max(minCount, growth) + 1;
+  count_ = std::min(count_, maxCount);
 }
 
 void MemoryPool::allocateBuckets()
@@ -83,6 +61,7 @@ void MemoryPool::allocateBuckets()
     throw primesieve_error("MemoryPool: failed to align memory!");
 
   count_ = bytes / sizeof(Bucket);
+  totalCount_ += count_;
   initBuckets(ptr);
 }
 
@@ -92,7 +71,7 @@ void MemoryPool::initBuckets(void* alignedPtr)
 
   if_unlikely(uintptr_t(buckets) % sizeof(Bucket) != 0)
     throw primesieve_error("MemoryPool: failed to align memory!");
-  if_unlikely(count_ < 10)
+  if_unlikely(count_ < 8)
     throw primesieve_error("MemoryPool: insufficient buckets allocated!");
 
   // Start lifetime of each Bucket object using placement new.
