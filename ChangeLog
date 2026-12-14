@@ -1,3 +1,7 @@
+Changes in primecount-9.2, 2026-12-14
+
+* ThreadPool.cpp: Use a condition variable instead of std::atomic::wait(), fixes crash at exit with libstdc++.
+
 Changes in primecount-9.1, 2026-11-25
 
 * ThreadPool.cpp: New thread pool designed for primecount, replaces OpenMP.

@@ -106,14 +106,6 @@ namespace {
 using namespace primecount;
 using Clock = std::chrono::steady_clock;
 
-// Native atomic waits support 4 bytes on Linux (futex) and
-// 8 bytes elsewhere, e.g. with libc++ on macOS and FreeBSD.
-#if defined(__linux__)
-  using epoch_t = int32_t;
-#else
-  using epoch_t = int64_t;
-#endif
-
 class Job;
 struct Worker;
 
@@ -136,7 +128,7 @@ public:
 
     while (true)
     {
-      epoch_t epoch = epoch_.load(std::memory_order_seq_cst);
+      int64_t epoch = epoch_.load(std::memory_order_seq_cst);
       sleeping_.store(true, std::memory_order_seq_cst);
       if (ready())
         break;
@@ -178,15 +170,13 @@ public:
 private:
   /// Waits until epoch_ != epoch, may return spuriously:
   /// WaitOnAddress() may return while epoch_ is unchanged.
-  /// std::atomic::wait() and the condition variable loop do
-  /// not, they return only once epoch_ has changed.
+  /// The condition variable loop does not, it returns only
+  /// once epoch_ has changed.
   ///
-  void wait(epoch_t epoch)
+  void wait(int64_t epoch)
   {
 #if defined(HAVE_WAIT_ON_ADDRESS)
     WaitOnAddress(&epoch_, &epoch, sizeof(epoch), INFINITE);
-#elif __cplusplus >= 202002L
-    epoch_.wait(epoch, std::memory_order_seq_cst);
 #else
     std::unique_lock<std::mutex> lock(mutex_);
     while (epoch_.load(std::memory_order_seq_cst) == epoch)
@@ -198,8 +188,6 @@ private:
   {
 #if defined(HAVE_WAIT_ON_ADDRESS)
     WakeByAddressSingle(&epoch_);
-#elif __cplusplus >= 202002L
-    epoch_.notify_one();
 #else
     std::lock_guard<std::mutex> lock(mutex_);
     cond_.notify_one();
@@ -219,14 +207,13 @@ private:
   }
 
   std::atomic<bool> sleeping_{false};
-  std::atomic<epoch_t> epoch_{0};
+  std::atomic<int64_t> epoch_{0};
   std::atomic<int64_t> wake_timestamp_ns_{0};
   // Until the thread has slept once, we assume
   // a typical wake-up latency of 20 us.
   int64_t wake_latency_ns_ = 20000;
 
-#if !defined(HAVE_WAIT_ON_ADDRESS) && \
-    __cplusplus < 202002L
+#if !defined(HAVE_WAIT_ON_ADDRESS)
   std::mutex mutex_;
   std::condition_variable cond_;
 #endif
