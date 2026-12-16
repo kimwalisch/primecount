@@ -96,6 +96,31 @@
   #include <intrin.h>
 #endif
 
+#if defined(__linux__) && \
+    __has_include(<sys/syscall.h>) && \
+    __has_include(<unistd.h>)
+  #include <sys/syscall.h>
+  #include <unistd.h>
+  #if defined(SYS_futex)
+    #define HAVE_FUTEX
+    #define FUTEX_SYSCALL SYS_futex
+  #elif defined(SYS_futex_time64)
+    #define HAVE_FUTEX
+    #define FUTEX_SYSCALL SYS_futex_time64
+  #endif
+  // The Linux kernel header <linux/futex.h> is not installed by
+  // default on some Linux distros. Its FUTEX_WAIT_PRIVATE and
+  // FUTEX_WAKE_PRIVATE are the same on all CPU architectures.
+  #define FUTEX_WAIT_PRIVATE_OP 128
+  #define FUTEX_WAKE_PRIVATE_OP 129
+#elif defined(__APPLE__) && \
+      defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && \
+      __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ >= 140400 && \
+      __has_include(<os/os_sync_wait_on_address.h>)
+  #include <os/os_sync_wait_on_address.h>
+  #define HAVE_OS_SYNC
+#endif
+
 // See cmake/pin_library.cmake
 #if defined(HAVE_PIN_LIBRARY)
   #include <dlfcn.h>
@@ -105,6 +130,12 @@ namespace {
 
 using namespace primecount;
 using Clock = std::chrono::steady_clock;
+
+#if defined(HAVE_FUTEX)
+  using epoch_t = uint32_t;
+#else
+  using epoch_t = int64_t;
+#endif
 
 class Job;
 struct Worker;
@@ -128,7 +159,7 @@ public:
 
     while (true)
     {
-      int64_t epoch = epoch_.load(std::memory_order_seq_cst);
+      epoch_t epoch = epoch_.load(std::memory_order_seq_cst);
       sleeping_.store(true, std::memory_order_seq_cst);
       if (ready())
         break;
@@ -169,14 +200,18 @@ public:
 
 private:
   /// Waits until epoch_ != epoch, may return spuriously:
-  /// WaitOnAddress() may return while epoch_ is unchanged.
-  /// The condition variable loop does not, it returns only
-  /// once epoch_ has changed.
+  /// WaitOnAddress(), futex and os_sync may return while
+  /// epoch_ is unchanged. The condition variable loop does
+  /// not, it returns only once epoch_ has changed.
   ///
-  void wait(int64_t epoch)
+  void wait(epoch_t epoch)
   {
 #if defined(HAVE_WAIT_ON_ADDRESS)
     WaitOnAddress(&epoch_, &epoch, sizeof(epoch), INFINITE);
+#elif defined(HAVE_FUTEX)
+    syscall(FUTEX_SYSCALL, &epoch_, FUTEX_WAIT_PRIVATE_OP, epoch, nullptr, nullptr, 0);
+#elif defined(HAVE_OS_SYNC)
+    os_sync_wait_on_address(&epoch_, epoch, sizeof(epoch), OS_SYNC_WAIT_ON_ADDRESS_NONE);
 #else
     std::unique_lock<std::mutex> lock(mutex_);
     while (epoch_.load(std::memory_order_seq_cst) == epoch)
@@ -188,8 +223,19 @@ private:
   {
 #if defined(HAVE_WAIT_ON_ADDRESS)
     WakeByAddressSingle(&epoch_);
+#elif defined(HAVE_FUTEX)
+    syscall(FUTEX_SYSCALL, &epoch_, FUTEX_WAKE_PRIVATE_OP, 1, nullptr, nullptr, 0);
+#elif defined(HAVE_OS_SYNC)
+    os_sync_wake_by_address_any(&epoch_, sizeof(epoch_t), OS_SYNC_WAKE_BY_ADDRESS_NONE);
 #else
-    std::lock_guard<std::mutex> lock(mutex_);
+    // The empty critical section ensures that the waiting
+    // thread either sees the new epoch or already waits in
+    // cond_.wait(). If we notified while holding the mutex,
+    // the woken thread could run (e.g. on our CPU) before we
+    // unlock, block on the mutex and need another wake-up.
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+    }
     cond_.notify_one();
 #endif
   }
@@ -207,13 +253,15 @@ private:
   }
 
   std::atomic<bool> sleeping_{false};
-  std::atomic<int64_t> epoch_{0};
+  std::atomic<epoch_t> epoch_{0};
   std::atomic<int64_t> wake_timestamp_ns_{0};
   // Until the thread has slept once, we assume
   // a typical wake-up latency of 20 us.
   int64_t wake_latency_ns_ = 20000;
 
-#if !defined(HAVE_WAIT_ON_ADDRESS)
+#if !defined(HAVE_WAIT_ON_ADDRESS) && \
+    !defined(HAVE_FUTEX) && \
+    !defined(HAVE_OS_SYNC)
   std::mutex mutex_;
   std::condition_variable cond_;
 #endif
