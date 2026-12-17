@@ -18,8 +18,17 @@
 
 #include <stdint.h>
 #include <algorithm>
+#include <cfloat>
 
 namespace primecount {
+
+/// MultiDouble (RiemannR.cpp) requires that double arithmetic is
+/// neither computed in higher precision (x87) nor reordered
+/// by the compiler (-ffast-math).
+#if FLT_EVAL_METHOD == 0 && \
+    !defined(__FAST_MATH__)
+  #define HAVE_MULTIDOUBLE
+#endif
 
 int64_t pi_lmo1(int64_t x);
 int64_t pi_lmo2(int64_t x, double alpha = -1);

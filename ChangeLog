@@ -1,5 +1,6 @@
 Changes in primecount-9.2, 2026-12-16
 
+* RiemannR.cpp: Exact RiemannR(x) and RiemannR_inverse(x) up to 10^38 without __float128, fixes #63.
 * ThreadPool.cpp: Use a condition variable instead of std::atomic::wait(), fixes crash at exit with libstdc++.
 * ThreadPool.cpp: Notify after unlocking the mutex, up to 1.8x faster wake-ups if threads share a CPU.
 * ThreadPool.cpp: Sleep using futex on Linux and os_sync_wait_on_address() on macOS >= 14.4, up to 1.18x faster wake-ups.

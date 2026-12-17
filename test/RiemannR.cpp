@@ -59,7 +59,8 @@ std::vector<int64_t> RiemannR_table =
   3204941731601  // RiemannR(10^14)
 };
 
-#if defined(HAVE_FLOAT128)
+#if defined(HAVE_FLOAT128) || \
+    defined(HAVE_MULTIDOUBLE)
 
 std::vector<std::string> RiemannR_f128 =
 {
@@ -79,6 +80,22 @@ std::vector<std::string> RiemannR_f128 =
     "157589269275973235652219770", // RiemannR(10^28)
    "1520698109714271830281953370", // RiemannR(10^29)
   "14692398897720432716641650390"  // RiemannR(10^30)
+};
+
+#endif
+
+#if defined(HAVE_MULTIDOUBLE)
+
+/// Generated using mpmath: mp.dps = 70; floor(riemannr(10**k))
+std::vector<std::string> RiemannR_md =
+{
+        "142115097348080886394439772958", // RiemannR(10^31)
+       "1376110866993765865297692177651", // RiemannR(10^32)
+      "13338384833104449549235340536484", // RiemannR(10^33)
+     "129408626505158941382747240985638", // RiemannR(10^34)
+    "1256635328818316473957755340794557", // RiemannR(10^35)
+   "12212914297619365442544535529374722", // RiemannR(10^36)
+  "118788158912168251713931441482134527"  // RiemannR(10^37)
 };
 
 #endif
@@ -108,7 +125,8 @@ int main()
     }
   }
 
-#if defined(HAVE_FLOAT128) && \
+#if (defined(HAVE_FLOAT128) || \
+     defined(HAVE_MULTIDOUBLE)) && \
     defined(HAVE_INT128_T)
 
   {
@@ -118,6 +136,34 @@ int main()
       std::string str = to_string(RiemannR(x));
       std::cout << "RiemannR(" << x << ") = " << str;
       check(str == RiemannR_f128[i]);
+      x *= 10;
+    }
+  }
+
+#endif
+
+#if defined(HAVE_FLOAT128) || \
+    defined(HAVE_MULTIDOUBLE)
+
+  {
+    // RiemannR(2^63 - 1), mpmath: floor(riemannr(2**63 - 1))
+    int64_t x = pstd::numeric_limits<int64_t>::max();
+    std::cout << "RiemannR(" << x << ") = " << RiemannR(x);
+    check(RiemannR(x) == 216289611867888729);
+  }
+
+#endif
+
+#if defined(HAVE_MULTIDOUBLE) && \
+    defined(HAVE_INT128_T)
+
+  {
+    int128_t x = ipow<31>((int128_t) 10);
+    for (size_t i = 0; i < RiemannR_md.size(); i++)
+    {
+      std::string str = to_string(RiemannR(x));
+      std::cout << "RiemannR(" << x << ") = " << str;
+      check(str == RiemannR_md[i]);
       x *= 10;
     }
   }
@@ -147,7 +193,8 @@ int main()
     }
   }
 
-#if defined(HAVE_FLOAT128) && \
+#if (defined(HAVE_FLOAT128) || \
+     defined(HAVE_MULTIDOUBLE)) && \
     defined(HAVE_INT128_T)
 
   {
@@ -155,6 +202,23 @@ int main()
     for (size_t i = 0; i < RiemannR_f128.size(); i++)
     {
       int128_t y = calculator::eval<int128_t>(RiemannR_f128[i]);
+      std::cout << "RiemannR_inverse(" << y << ") = " << RiemannR_inverse(y);
+      check(RiemannR_inverse(y) < x &&
+            RiemannR_inverse(y + 1) >= x);
+      x *= 10;
+    }
+  }
+
+#endif
+
+#if defined(HAVE_MULTIDOUBLE) && \
+    defined(HAVE_INT128_T)
+
+  {
+    int128_t x = ipow<31>((int128_t) 10);
+    for (size_t i = 0; i < RiemannR_md.size(); i++)
+    {
+      int128_t y = calculator::eval<int128_t>(RiemannR_md[i]);
       std::cout << "RiemannR_inverse(" << y << ") = " << RiemannR_inverse(y);
       check(RiemannR_inverse(y) < x &&
             RiemannR_inverse(y + 1) >= x);
