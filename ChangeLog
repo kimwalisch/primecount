@@ -1,5 +1,10 @@
-Changes in primecount-9.2, 2026-12-16
+Changes in primecount-9.2, 2026-12-18
 
+* RiemannR.cpp: Improve RiemannR(x) accuracy and speed using a rearranged Gram series.
+* RiemannR.cpp: Use the same templates for all floating-point types.
+* LogarithmicIntegral.cpp: Use the same faster, more accurate series for all floating-point types.
+* LogarithmicIntegral.cpp: Simplify series evaluation to a single Horner loop.
+* Prevent integer overflow when inverse approximations round up to 2^63 or 2^127.
 * ThreadPool.cpp: Use a condition variable instead of std::atomic::wait(), fixes crash at exit with libstdc++.
 * ThreadPool.cpp: Notify after unlocking the mutex, up to 1.8x faster wake-ups if threads share a CPU.
 * ThreadPool.cpp: Sleep using futex on Linux and os_sync_wait_on_address() on macOS >= 14.4, up to 1.18x faster wake-ups.

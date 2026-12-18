@@ -249,6 +249,15 @@ int main()
   }
 
   {
+    // With a 53-bit significand the estimate can round to 2^63.
+    // Converting this value directly to int64_t can yield INT64_MIN.
+    int64_t x = 216289611850776352;
+    int64_t res = RiemannR_psi_inverse(x);
+    std::cout << "RiemannR_psi_inverse(" << x << ") = " << res;
+    check(res > x);
+  }
+
+  {
     int64_t x = pstd::numeric_limits<int64_t>::max() / 10;
     int64_t res = RiemannR_psi_inverse(x);
     if (res != pstd::numeric_limits<int64_t>::max())
