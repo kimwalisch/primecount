@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.9...4.2)
 
 project(primecount
-        VERSION 9.1
+        VERSION 9.2
         LANGUAGES CXX)
 
 # Build options ######################################################
