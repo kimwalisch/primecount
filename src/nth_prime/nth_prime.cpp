@@ -12,6 +12,7 @@
 
 #include <primecount.hpp>
 #include <primecount-internal.hpp>
+#include <imath.hpp>
 #include <macros.hpp>
 #include <PiTable.hpp>
 #include <print.hpp>
@@ -144,6 +145,8 @@ int128_t nth_prime_128(int128_t n,
 {
   if_unlikely(n < 1)
     throw primecount_error("nth_prime(n): n must be >= 1");
+  if_unlikely(n > ipow<29>(int128_t(10)))
+    throw primecount_error("nth_prime(n): n must be <= 10^29");
 
   // For tiny n <= 169
   if (n < (int64_t) primes.size())

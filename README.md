@@ -350,11 +350,6 @@ Starting from that approximation, primecount uses
 [Helfgott's improved sieve of Eratosthenes](https://arxiv.org/pdf/1712.09130)
 to search forward or backward for the requested prime.
 
-When there are fewer segments than threads, several threads can sieve the same
-segment. They split the sieving primes and large divisors among themselves,
-cross off multiples in private bit arrays, then combine the arrays using
-bitwise AND. Each array uses one byte per 30 integers in the segment.
-
 The ```primecount::nth_prime(n)``` function (option ```--nth-prime```) finds the
 nth prime $x$ in $O(x^{\frac{2}{3}}/\log^2{x})$ operations using
 $O(\sqrt[3]{x}\ \log^3{x})$ space.

@@ -1060,9 +1060,29 @@ void check_sieve(T n,
   check(res == nth_prime);
 }
 
+template <typename T>
+void check_invalid(T n, T nth_prime_approx)
+{
+  bool exception_thrown = false;
+  try
+  {
+    helfgott_prime_sieve(n, nth_prime_approx, n - 1, 1);
+  }
+  catch (const primecount_error&)
+  {
+    exception_thrown = true;
+  }
+  std::cout << "helfgott_prime_sieve(" << n << ", " << nth_prime_approx
+            << ", " << n - 1 << ", 1) throws primecount_error";
+  check(exception_thrown);
+}
+
 int main()
 {
   int threads = std::min(get_num_threads(), 4);
+
+  check_invalid<int64_t>(3, 6);
+  check_invalid<int64_t>(4, 5);
 
   for (const TestCase& test : test_cases)
     check_sieve(test.n,

@@ -269,6 +269,7 @@ private:
     // Round up sqrt(n / delta) before doubling to avoid overflow
     // in 4 * n and ensure R <= M sqrt(delta / (4n)).
     uint64_t scale = 2 * ((uint64_t) isqrt(n / delta) + 1);
+    constexpr uint64_t unit = 1ull << 32;
 
     while (M <= last)
     {
@@ -277,8 +278,14 @@ private:
       uint64_t end = min(2 * R, last - M);
 
       // delta < 2^40 and high <= 2*n+1 imply R < 2^20
-      ASSERT(R >= 1 && R < (1u << 20));
-      ASSERT(n / m0 <= pstd::numeric_limits<uint64_t>::max());
+      ASSERT(R >= 1 && R < (1 << 20));
+
+      #if defined(HAVE_INT128_T)
+        ASSERT(n / m0 <= pstd::numeric_limits<uint64_t>::max());
+      #else
+        // B and C must fit in 32 bits for the fixed-point products
+        ASSERT(m0 < unit);
+      #endif
 
       // Write n = (A*m0 + B)*m0 + C. For m = m0 + r,
       // n/m = (A*m0+B) - A*r + (C-B*r)/m0 + E,
@@ -344,8 +351,6 @@ private:
       // recover h by rounding even after truncating both
       // fractions to 32 bits (error <= (R+1)/2^32). Bias by R to
       // round negative values too. False alarms need no special case.
-      constexpr uint64_t unit = 1ull << 32;
-      ASSERT(m0 <= pstd::numeric_limits<maxuint_t>::max() / unit);
       uint64_t slope = (uint64_t) (maxuint_t(B) * unit / m0);
       uint64_t origin = (uint64_t) (maxuint_t(C) * unit / m0);
       origin += R * unit + unit / 2;
@@ -390,8 +395,11 @@ T helfgott_prime_sieve(T n,
                        T count_approx,
                        int threads)
 {
-  ASSERT(n >= 4);
-  ASSERT(nth_prime_approx >= 6);
+  // The bit sieve excludes 2, 3 and 5
+  if_unlikely(n < 4)
+    throw primecount_error("helfgott_prime_sieve(): n must be >= 4");
+  if_unlikely(nth_prime_approx < 6)
+    throw primecount_error("helfgott_prime_sieve(): nth_prime_approx must be >= 6");
 
   // Include the approximation when sieving backward. If
   // pi(approx) == n, we need the last prime <= approx.
