@@ -147,10 +147,10 @@ public:
     if (limit == last)
       return;
 
-    // The block length 2R + 1 grows proportionally to m.
-    // Geometric ranges contain roughly equal numbers of blocks.
     chunks = min(chunks, ceil_div(last - limit, min_chunk_dist));
 
+    // The block length 2R + 1 grows proportionally to m.
+    // Geometric ranges contain roughly equal numbers of blocks.
     auto boundary = [=](uint64_t i)
     {
       if (i == 0)
