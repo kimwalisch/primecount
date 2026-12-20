@@ -40,6 +40,8 @@ namespace {
 
 using namespace primecount;
 
+/// Limit the number of threads and chunks for short divisor ranges
+/// to keep scheduling overhead low.
 constexpr uint64_t min_chunk_dist = 1000000;
 
 struct Segment
