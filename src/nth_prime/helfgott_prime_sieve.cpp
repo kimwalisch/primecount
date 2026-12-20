@@ -238,11 +238,11 @@ private:
   uint64_t width_ = 0;
   uint64_t sieve_size_ = 0;
   uint64_t sieve_capacity_ = 0;
-  std::unique_ptr<std::atomic<uint64_t>[]> sieve_;
   uint64_t delta_ = 0;
-  uint64_t last_ = 0;
   uint64_t limit_ = 0;
+  uint64_t last_ = 0;
   uint64_t chunks_ = 0;
+  std::unique_ptr<std::atomic<uint64_t>[]> sieve_;
   // Chunk i sieves the primes in ]bounds_[i], bounds_[i + 1]]
   Vector<uint64_t> bounds_;
 
