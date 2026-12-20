@@ -382,9 +382,11 @@ private:
   }
 };
 
-/// Search just past the approximation going forward, or include
-/// the approximation itself when searching backward. In particular,
-/// pi(approx) == n requires finding the last prime <= approx.
+/// Find the nth prime using Helfgott's improved sieve of
+/// Eratosthenes. Like the ordinary sieve, it crosses off
+/// multiples of small primes. It processes large divisors in
+/// blocks to save memory, making it well suited to sieving
+/// the short interval between our approximation and the nth prime.
 ///
 template <typename T>
 T helfgott_prime_sieve(T n,
@@ -395,6 +397,8 @@ T helfgott_prime_sieve(T n,
   ASSERT(n >= 4);
   ASSERT(nth_prime_approx >= 6);
 
+  // Include the approximation when sieving backward. If
+  // pi(approx) == n, we need the last prime <= approx.
   bool sieve_forward = count_approx < n;
   uint64_t rank = sieve_forward ? uint64_t(n - count_approx)
                                 : uint64_t(count_approx - n + 1);
