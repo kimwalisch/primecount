@@ -450,18 +450,18 @@ T helfgott_prime_sieve(T n,
 
     for (int i = 0; i < batch_segments; i++)
     {
-      int workers = threads / batch_segments + (i < threads % batch_segments);
+      int threads_per_batch = threads / batch_segments + (i < threads % batch_segments);
 
       if (sieve_forward)
       {
         maxuint_t high = start + segment_size - 1;
-        batch[i].init(start, high, workers);
+        batch[i].init(start, high, threads_per_batch);
         start = high + 1;
       }
       else
       {
         maxuint_t low = start - min(start - 7, segment_size - 1);
-        batch[i].init(low, start, workers);
+        batch[i].init(low, start, threads_per_batch);
         start = low - 1;
       }
     }
