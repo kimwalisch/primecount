@@ -442,15 +442,15 @@ T helfgott_prime_sieve(T n,
 
   while (start >= 7)
   {
-    int active = min(segments, threads);
+    int batch_segments = min(segments, threads);
     if (!sieve_forward)
-      active = min(ceil_div(start - 6, segment_size), active);
+      batch_segments = min(ceil_div(start - 6, segment_size), batch_segments);
 
-    auto batch = std::make_unique<Segment[]>(active);
+    auto batch = std::make_unique<Segment[]>(batch_segments);
 
-    for (int i = 0; i < active; i++)
+    for (int i = 0; i < batch_segments; i++)
     {
-      int workers = threads / active + (i < threads % active);
+      int workers = threads / batch_segments + (i < threads % batch_segments);
 
       if (sieve_forward)
       {
@@ -466,17 +466,17 @@ T helfgott_prime_sieve(T n,
       }
     }
 
-    // Assign threads round-robin. The first active threads each
-    // own the result of one segment, in search order.
-    parallel_for(threads, [&, active](int thread_id)
+    // Assign threads round-robin. The first worker of each group
+    // owns the result of its segment, in search order.
+    parallel_for(threads, [&, batch_segments](int thread_id)
     {
-      int i = thread_id % active;
+      int i = thread_id % batch_segments;
       sieves[thread_id].sieve(batch[i]);
     });
 
-    for (int i = 0; i < active; i++)
+    for (int i = 0; i < batch_segments; i++)
     {
-      for (int j = i + active; j < threads; j += active)
+      for (int j = i + batch_segments; j < threads; j += batch_segments)
         sieves[i].merge(sieves[j]);
 
       uint64_t count = sieves[i].count_primes();
@@ -498,7 +498,7 @@ T helfgott_prime_sieve(T n,
 
     // If the estimate was too short, keep searching one
     // segment at a time with all available threads.
-    segments -= active;
+    segments -= batch_segments;
     if (segments == 0)
       segments = 1;
   }
