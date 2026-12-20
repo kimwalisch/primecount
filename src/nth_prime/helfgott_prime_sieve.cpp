@@ -418,7 +418,8 @@ T helfgott_prime_sieve(T n,
 
     for (int i = 0; i < batch_segments; i++)
     {
-      int threads_per_batch = threads / batch_segments + (i < threads % batch_segments);
+      int threads_per_batch = threads / batch_segments;
+      threads_per_batch += (i < threads % batch_segments);
 
       if (sieve_forward)
       {
