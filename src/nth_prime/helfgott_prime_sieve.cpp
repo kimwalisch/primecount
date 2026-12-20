@@ -54,7 +54,9 @@ struct Segment
   RelaxedAtomic<uint64_t> small{0};
   RelaxedAtomic<uint64_t> large{0};
 
-  void init(maxuint_t start, maxuint_t stop, int num_threads)
+  void init(maxuint_t start,
+            maxuint_t stop,
+            int num_threads)
   {
     // Include the padding of the first 240-integer word
     first = uint64_t(start % 240);
@@ -87,7 +89,9 @@ struct Approximation
 /// Algorithm 4. The last two continued fraction denominators
 /// give the inverse of the numerator modulo q up to sign.
 ///
-Approximation dioph_appr(uint64_t num, uint64_t den, uint64_t Q)
+Approximation dioph_appr(uint64_t num,
+                         uint64_t den,
+                         uint64_t Q)
 {
   uint64_t q = 1;
   uint64_t prev = 0;
@@ -226,7 +230,9 @@ private:
   }
 
   template <typename T>
-  void cross_off(T low, uint64_t start, uint64_t stop)
+  void cross_off(T low,
+                 uint64_t start,
+                 uint64_t stop)
   {
     primesieve::iterator iter(start, stop);
     uint64_t prime;
@@ -250,7 +256,9 @@ private:
   /// Algorithm 1. Each block covers [M, M + 2R]. Truncate the
   /// last block at the worker's upper bound, keeping m0 and R.
   ///
-  void sieve_large(uint64_t M, uint64_t last, uint64_t delta)
+  void sieve_large(uint64_t M,
+                   uint64_t last,
+                   uint64_t delta)
   {
     uint64_t center = width_ / 2;
     maxuint_t n = low_ + center;
