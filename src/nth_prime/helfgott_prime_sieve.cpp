@@ -77,7 +77,7 @@ public:
   bool get_small_work(uint64_t& start, uint64_t& stop)
   {
     uint64_t i = next_small_++;
-    start = max(i * small_dist_ + 1, 19);
+    start = max(i * small_dist_ + 1, 7);
     stop = min((i + 1) * small_dist_, limit_);
     return start <= stop;
   }
@@ -174,25 +174,19 @@ Approximation dioph_appr(uint64_t num, uint64_t den, uint64_t Q)
 class HelfgottPrimeSieve : public BitSieve240
 {
 public:
-  void sieve(Segment& segment, bool first)
+  void sieve(Segment& segment)
   {
     low_ = segment.low;
     width_ = segment.width;
     sieve_.resize(width_ / 240 + 1);
 
-    // Only one worker needs to pre-sieve and mask the endpoints
-    if (first)
-    {
-      pre_sieve();
-      sieve_.front() &= unset_smaller_[segment.first];
-      sieve_.back() &= unset_larger_[width_ % 240];
-    }
-    else
-      std::fill(sieve_.begin(), sieve_.end(), ~0ull);
+    std::fill(sieve_.begin(), sieve_.end(), ~0ull);
+    sieve_.front() &= unset_smaller_[segment.first];
+    sieve_.back() &= unset_larger_[width_ % 240];
 
     if (segment.threads == 1)
     {
-      sieve_small(19, segment.limit);
+      sieve_small(7, segment.limit);
       if (segment.limit < segment.sqrt_high)
         sieve_large(segment.limit + 1, segment.sqrt_high, segment.delta);
     }
@@ -252,35 +246,6 @@ private:
   maxuint_t low_ = 0;
   uint64_t width_ = 0;
   Vector<uint64_t> sieve_;
-
-  void pre_sieve()
-  {
-    static const auto pattern = []()
-    {
-      Array<uint64_t, 7 * 11 * 13 * 17> words;
-      words.fill(~0ull);
-
-      for (uint64_t p : { 7, 11, 13, 17 })
-        for (uint64_t i = p; i < words.size() * 240; i += 2 * p)
-          words[i / 240] &= unset_bit_[i % 240];
-
-      return words;
-    }();
-
-    std::size_t pos = (std::size_t) ((low_ / 240) % pattern.size());
-
-    for (std::size_t i = 0; i < sieve_.size();)
-    {
-      std::size_t len = min(sieve_.size() - i, pattern.size() - pos);
-      std::copy_n(pattern.begin() + pos, len, sieve_.begin() + i);
-      i += len;
-      pos = 0;
-    }
-
-    // Restore the primes removed by the pattern
-    if (low_ == 0)
-      sieve_.front() |= set_bit_[7] | set_bit_[11] | set_bit_[13] | set_bit_[17];
-  }
 
   void sieve_small(uint64_t start, uint64_t stop)
   {
@@ -506,7 +471,7 @@ T helfgott_prime_sieve(T n,
     parallel_for(threads, [&, active](int thread_id)
     {
       int i = thread_id % active;
-      sieves[thread_id].sieve(batch[i], thread_id == i);
+      sieves[thread_id].sieve(batch[i]);
     });
 
     for (int i = 0; i < active; i++)
