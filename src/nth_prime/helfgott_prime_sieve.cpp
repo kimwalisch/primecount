@@ -409,6 +409,7 @@ T helfgott_prime_sieve(T n,
   while (start >= 7)
   {
     int batch_segments = min(segments, threads);
+
     if (!sieve_forward)
       batch_segments = min(ceil_div(start - 6, segment_size), batch_segments);
 
