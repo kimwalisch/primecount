@@ -1,9 +1,16 @@
 ///
 /// @file  helfgott_prime_sieve.cpp
-/// @brief Find the nth prime by sieving forward or backward from
-///        an approximation with known prime count. Each thread
-///        owns a bit array. Threads working on the same segment
-///        split the divisors and combine their arrays using AND.
+/// @brief Find the nth prime by sieving forward or backward from an
+///        approximation with known prime count. Each thread owns a
+///        bit array. Threads working on the same segment split the
+///        divisors and combine their arrays using AND.
+///
+///        In practice the distance from the approximation to the nth
+///        prime x is often about x^(1/2) / log(x). Even for such
+///        short intervals, a conventional segmented sieve of
+///        Eratosthenes uses O(x^(1/2)) memory. Helfgott's improved
+///        sieve of Eratosthenes processes large divisors in blocks
+///        and uses only O(x^(1/3) * (log x)^(2/3)) bits per thread.
 ///
 ///        H. A. Helfgott, "An improved sieve of Eratosthenes",
 ///        Algorithms 1, 3 and 4, https://arxiv.org/pdf/1712.09130
