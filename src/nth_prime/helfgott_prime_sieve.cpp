@@ -305,8 +305,14 @@ private:
           unset_bit(i);
         else
         {
-          // A separate load and store is 12% - 20% faster than
-          // fetch_and() on both AMD Zen 2 and Intel Arrow Lake.
+          // Each thread owns these words, so a separate load and
+          // store is safe. On x86, fetch_and() compiles to a
+          // locked read-modify-write that acts as a full memory
+          // barrier, which is slow here since every hit needs one.
+          // Load and store is 12% - 20% faster on both AMD Zen 2
+          // and Intel Arrow Lake. This is the only spot where it
+          // helps: in sieve_large() most bits are already cleared
+          // and unset_bit() then only needs a load.
           auto& word = sieve_[i / 240];
           uint64_t bits = word.load(std::memory_order_relaxed);
           word.store(bits & unset_bit_[i % 240], std::memory_order_relaxed);
