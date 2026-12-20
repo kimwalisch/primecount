@@ -151,14 +151,16 @@ public:
     // Geometric ranges contain roughly equal numbers of blocks.
     chunks = min(chunks, ceil_div(last - limit, min_chunk_dist));
 
-    auto boundary = [limit, last, chunks](uint64_t i)
+    auto boundary = [=](uint64_t i)
     {
       if (i == 0)
         return limit;
       if (i == chunks)
         return last;
 
-      return uint64_t(limit * std::pow(double(last) / limit, double(i) / chunks));
+      double base = double(last) / limit;
+      double exp = double(i) / chunks;
+      return uint64_t(limit * std::pow(base, exp));
     };
 
     for (uint64_t i = segment.large++; i < chunks; i = segment.large++)
