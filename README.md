@@ -346,11 +346,19 @@ of the prime counting function and a prime sieve. The idea is to closely
 approximate the nth prime e.g. using the inverse logarithmic integral
 $\mathrm{Li}^{-1}(n)$ or the inverse Riemann R function $\mathrm{R}^{-1}(n)$
 and then count the primes up to this guess using the prime counting function.
-Once this is done one starts sieving (e.g. using the segmented sieve of
-Eratosthenes) from there on until one finds the actual nth prime. The author
-has implemented ```primecount::nth_prime(n)``` this way
-(option: ```--nth-prime```), it finds the nth prime in $O(x^{\frac{2}{3}}/\log^2{x})$
-operations using $O(\sqrt[3]{x}\ \log^3{x})$ space.
+Starting from that approximation, primecount uses
+[Helfgott's improved sieve of Eratosthenes](https://arxiv.org/pdf/1712.09130)
+to search forward or backward for the requested prime. On platforms without
+128-bit integers it uses the ordinary segmented sieve of Eratosthenes.
+
+When there are fewer segments than threads, several threads can sieve the same
+segment. They split the sieving primes and large divisors among themselves,
+cross off multiples in private bit arrays, then combine the arrays using
+bitwise AND. Each array uses one byte per 30 integers in the segment.
+
+The ```primecount::nth_prime(n)``` function (option ```--nth-prime```) finds the
+nth prime $x$ in $O(x^{\frac{2}{3}}/\log^2{x})$ operations using
+$O(\sqrt[3]{x}\ \log^3{x})$ space.
 
 ## C API
 

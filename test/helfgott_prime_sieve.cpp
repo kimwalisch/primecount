@@ -1,7 +1,6 @@
 ///
-/// @file   nth_prime_sieve.cpp
-/// @brief  Test the nth prime sieve which is being used by
-///         our nth prime implementation.
+/// @file   helfgott_prime_sieve.cpp
+/// @brief  Test forward and backward nth prime searches with Helfgott's sieve.
 ///
 /// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
 ///
@@ -9,8 +8,10 @@
 /// file in the top level directory.
 ///
 
-#include <nth_prime_sieve.hpp>
+#include <nth_prime/helfgott_prime_sieve.hpp>
 #include <primecount.hpp>
+#include <primesieve.hpp>
+#include <imath.hpp>
 
 #include <stdint.h>
 #include <algorithm>
@@ -1044,30 +1045,79 @@ const TestCase test_cases[] =
   { 12384153151, 314964018535, 12384150144, 314964096989 }
 };
 
-void check_nth_prime_sieve(int64_t n,
-                           int64_t nth_prime_approx,
-                           int64_t count_approx,
-                           int64_t nth_prime,
-                           int threads)
+template <typename T>
+void check_sieve(T n,
+                 T nth_prime_approx,
+                 T count_approx,
+                 T nth_prime,
+                 int threads)
 {
-  int64_t res = nth_prime_sieve(n, nth_prime_approx, count_approx, threads);
-  std::cout << "nth_prime_sieve(" << n << ", "
+  T res = helfgott_prime_sieve(n, nth_prime_approx, count_approx, threads);
+  std::cout << "helfgott_prime_sieve(" << n << ", "
             << nth_prime_approx << ", "
-            << count_approx << ") = " << res;
+            << count_approx << ", "
+            << threads << ") = " << res;
   check(res == nth_prime);
 }
 
 int main()
 {
-  int threads = get_num_threads();
-  threads = std::min(threads, 4);
+  int threads = std::min(get_num_threads(), 4);
 
   for (const TestCase& test : test_cases)
-    check_nth_prime_sieve(test.n,
-                          test.nth_prime_approx,
-                          test.count_approx,
-                          test.nth_prime,
-                          threads);
+    check_sieve(test.n,
+                test.nth_prime_approx,
+                test.count_approx,
+                test.nth_prime,
+                threads);
+
+  // Include the approximation when searching backward, even
+  // if it is prime. Check both sides of a word boundary.
+  check_sieve<int64_t>(4, 7, 4, 7, threads);
+  check_sieve<int64_t>(52, 240, 52, 239, threads);
+  check_sieve<int64_t>(53, 239, 52, 241, threads);
+  check_sieve<int64_t>(53, 241, 53, 241, threads);
+
+  // The initial distance estimate falls short of 7919
+  check_sieve<int64_t>(1000, 1000, 168, 7919, threads);
+
+  // A single shared segment, three segments (uneven groups
+  // with four threads) and more segments than threads.
+  int64_t x = 100000000000000;
+  int64_t pix = 3204941750802;
+
+  for (int64_t k : { 1000, 60000, 120000 })
+  {
+    int64_t forward = primesieve::nth_prime(k, x);
+    int64_t backward = primesieve::nth_prime(-k, x);
+
+    for (int t : { 1, threads })
+    {
+      check_sieve(pix + k, x, pix, forward, t);
+      check_sieve(pix - k + 1, x, pix, backward, t);
+    }
+  }
+
+  // The last large divisor must cross off its square
+  int64_t square = 10000019ll * 10000019;
+  int64_t count = 3204953537846;
+  int64_t prev = primesieve::nth_prime(-1, square);
+  check_sieve(count, square, count, prev, threads);
+
+#if defined(HAVE_INT128_T)
+  // There are 12 primes in [2^64 - 500, 2^64] and 10 in
+  // [2^64, 2^64 + 500]. Search across 2^64 in both directions.
+  int128_t boundary = int128_t(1) << 64;
+  int128_t pi64 = 425656284035217743;
+  check_sieve(pi64 + 1, boundary - 500, pi64 - 12, boundary + 13, 1);
+  check_sieve(pi64, boundary + 500, pi64 + 10, boundary - 59, threads);
+
+  // Both the approximation and its prime count exceed 2^64.
+  // The 20832nd prime past 10^21 is 10^21 + 999969.
+  int128_t x21 = ipow<21>(int128_t(10));
+  int128_t pi21 = int128_t(2112726948601873192) * 10 + 8;
+  check_sieve(pi21 + 20832, x21, pi21, x21 + 999969, threads);
+#endif
 
   std::cout << std::endl;
   std::cout << "All tests passed successfully!" << std::endl;
