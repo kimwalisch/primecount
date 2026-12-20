@@ -1101,11 +1101,16 @@ int main()
   // The initial distance estimate falls short of 7919
   check_sieve<int64_t>(1000, 1000, 168, 7919, threads);
 
-  // A single shared segment, three segments (uneven groups
-  // with four threads) and more segments than threads.
   int64_t x = 100000000000000;
   int64_t pix = 3204941750802;
 
+  // With 8 threads some workers have no words to initialize
+  int workers = std::min(get_num_threads(), 8);
+  check_sieve<int64_t>(pix + 1, x, pix, primesieve::nth_prime(1, x), workers);
+  check_sieve<int64_t>(pix, x, pix, primesieve::nth_prime(-1, x), workers);
+
+  // A single shared segment, three segments (uneven groups
+  // with four threads) and more segments than threads.
   for (int64_t k : { 1000, 60000, 120000 })
   {
     int64_t forward = primesieve::nth_prime(k, x);

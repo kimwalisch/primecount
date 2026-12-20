@@ -1,6 +1,6 @@
 Changes in primecount-9.2, 2026-12-20
 
-* nth_prime.cpp: Use Helfgott's improved sieve of Eratosthenes with private bit arrays per thread.
+* nth_prime.cpp: Use Helfgott's improved sieve of Eratosthenes with one shared atomic bit array per segment.
 * nth_prime.cpp: Reject indices above the documented 128-bit limit of 10^29 before counting primes.
 * RiemannR.cpp: Improve RiemannR(x) accuracy and speed using a rearranged Gram series.
 * RiemannR.cpp: Use the same templates for all floating-point types.
