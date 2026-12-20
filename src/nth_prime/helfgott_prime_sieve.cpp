@@ -101,10 +101,10 @@ public:
       sieve_capacity_ = sieve_size_;
     }
 
-    // Even for a very short interval use delta >= 8 cbrt(n)
+    // Even for a very short interval use delta >= cbrt(n) * 8
     // to ensure R >= 1 and n / m0 < 2^64 for n <= 10^31.
     maxuint_t n = low_ + width_ / 2;
-    uint64_t min_delta = (uint64_t) std::ceil(8 * std::cbrt((double) n));
+    uint64_t min_delta = (uint64_t) std::ceil(std::cbrt(double(n)) * 8);
     uint64_t delta = max((width_ + 1) / 2, min_delta);
     uint64_t last = (uint64_t) isqrt(stop);
     uint64_t limit = min(last, 16 * delta);
