@@ -2,6 +2,7 @@ Changes in primecount-9.2, 2026-12-20
 
 * nth_prime.cpp: Use Helfgott's improved sieve of Eratosthenes with private bit arrays per thread.
 * helfgott_prime_sieve.cpp: Simplify dynamic load balancing by computing chunk boundaries on demand.
+* helfgott_prime_sieve.cpp: Use Helfgott's sieve also on platforms without 128-bit integers.
 * RiemannR.cpp: Improve RiemannR(x) accuracy and speed using a rearranged Gram series.
 * RiemannR.cpp: Use the same templates for all floating-point types.
 * LogarithmicIntegral.cpp: Use the same faster, more accurate series for all floating-point types.

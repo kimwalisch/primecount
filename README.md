@@ -348,8 +348,7 @@ $\mathrm{Li}^{-1}(n)$ or the inverse Riemann R function $\mathrm{R}^{-1}(n)$
 and then count the primes up to this guess using the prime counting function.
 Starting from that approximation, primecount uses
 [Helfgott's improved sieve of Eratosthenes](https://arxiv.org/pdf/1712.09130)
-to search forward or backward for the requested prime. On platforms without
-128-bit integers it uses the ordinary segmented sieve of Eratosthenes.
+to search forward or backward for the requested prime.
 
 When there are fewer segments than threads, several threads can sieve the same
 segment. They split the sieving primes and large divisors among themselves,

@@ -79,13 +79,7 @@ struct Segment
     maxuint_t n = low + width / 2;
     uint64_t min_delta = (uint64_t) std::ceil(8 * std::cbrt((double) n));
     delta = max((width + 1) / 2, min_delta);
-
-    // Without 128-bit intermediates use the ordinary sieve
-    #if defined(HAVE_INT128_T)
-      limit = min(sqrt_high, 16 * delta);
-    #else
-      limit = sqrt_high;
-    #endif
+    limit = min(sqrt_high, 16 * delta);
   }
 };
 
@@ -272,8 +266,9 @@ private:
     uint64_t center = width_ / 2;
     maxuint_t n = low_ + center;
 
-    // Rounding up gives R <= M sqrt(delta / (4n))
-    uint64_t scale = (uint64_t) isqrt(4 * n / delta) + 1;
+    // Round up sqrt(n / delta) before doubling to avoid overflow
+    // in 4 * n and ensure R <= M sqrt(delta / (4n)).
+    uint64_t scale = 2 * ((uint64_t) isqrt(n / delta) + 1);
 
     while (M <= last)
     {
@@ -350,6 +345,7 @@ private:
       // fractions to 32 bits (error <= (R+1)/2^32). Bias by R to
       // round negative values too. False alarms need no special case.
       constexpr uint64_t unit = 1ull << 32;
+      ASSERT(m0 <= pstd::numeric_limits<maxuint_t>::max() / unit);
       uint64_t slope = (uint64_t) (maxuint_t(B) * unit / m0);
       uint64_t origin = (uint64_t) (maxuint_t(C) * unit / m0);
       origin += R * unit + unit / 2;

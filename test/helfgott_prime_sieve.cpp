@@ -1104,6 +1104,16 @@ int main()
   int64_t prev = primesieve::nth_prime(-1, square);
   check_sieve(count, square, count, prev, threads);
 
+  // Above 2^62, multiplying the segment midpoint by 4 would
+  // overflow on platforms without 128-bit integers.
+  int64_t x62 = 1ll << 62;
+  int64_t pi62 = 109932807585469973;
+  check_sieve<int64_t>(pi62 + 100000, x62, pi62, 4611686018431675451, 1);
+
+  int64_t max64 = pstd::numeric_limits<int64_t>::max();
+  int64_t pi63 = 216289611853439384;
+  check_sieve<int64_t>(pi63 - 1000000 + 1, max64, pi63, 9223372036811113331, threads);
+
 #if defined(HAVE_INT128_T)
   // There are 12 primes in [2^64 - 500, 2^64] and 10 in
   // [2^64, 2^64 + 500]. Search across 2^64 in both directions.
