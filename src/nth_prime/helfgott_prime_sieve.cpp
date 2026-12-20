@@ -50,6 +50,10 @@ using namespace primecount;
 /// to keep scheduling overhead low.
 constexpr uint64_t min_chunk_dist = 1000000;
 
+/// Divisor ranges <= max_serial_dist have only a few uneven chunks,
+/// a single thread sieves them faster than multiple threads.
+constexpr uint64_t max_serial_dist = 500000;
+
 struct Approximation
 {
   uint64_t q;
@@ -87,13 +91,56 @@ Approximation dioph_appr(uint64_t num,
 class HelfgottPrimeSieve : public BitSieve240
 {
 public:
+  /// Split sieving the interval [start, stop] into chunks
+  /// that the threads process in parallel.
+  /// Returns the number of chunks.
+  ///
+  uint64_t init(maxuint_t start, maxuint_t stop, int threads)
+  {
+    low_ = start - start % 240;
+    width_ = uint64_t(stop - low_);
+    sieve_size_ = width_ / 240 + 1;
+
+    // Even for a very short interval use delta >= cbrt(n) * 8
+    // to ensure R >= 1 and n / m0 < 2^64 for n <= 10^31.
+    maxuint_t n = low_ + width_ / 2;
+    uint64_t min_delta = (uint64_t) std::ceil(std::cbrt(double(n)) * 8);
+    delta_ = max((width_ + 1) / 2, min_delta);
+    last_ = (uint64_t) isqrt(stop);
+    limit_ = min(last_, delta_ * 16);
+
+    // Each word holds 64 candidates, so primes <= sieve_size_
+    // have roughly 64 or more hits each. Assign whole words
+    // to workers to avoid contention on these frequent updates.
+    uint64_t tiny_limit = max(sieve_size_, 6);
+    tiny_limit = (threads == 1) ? limit_ : min(tiny_limit, limit_);
+
+    // Split the remaining work by divisor range
+    chunks_ = (threads == 1) ? 1 : threads * 16;
+    uint64_t dist = max(ceil_div(limit_ - tiny_limit, chunks_), min_chunk_dist);
+    chunks_ = min(chunks_, ceil_div(last_ - limit_, min_chunk_dist));
+
+    // A prime p has about width / (2p) hits. Hence divide the
+    // chunk size by 1 + width / (2 * low) so that all chunks
+    // contain roughly the same number of primes plus hits.
+    double half = (width_ + 1) / 2.0;
+    bounds_.clear();
+    bounds_.push_back(tiny_limit);
+
+    while (bounds_.back() < limit_)
+    {
+      uint64_t low = bounds_.back();
+      uint64_t size = uint64_t(dist / (1 + half / low));
+      bounds_.push_back(min(low + size, limit_));
+    }
+
+    return (bounds_.size() - 1) + chunks_;
+  }
+
   /// Sieve the interval [start, stop]
   void sieve(maxuint_t start, maxuint_t stop, int threads)
   {
-    uint64_t first = uint64_t(start % 240);
-    low_ = start - first;
-    width_ = uint64_t(stop - low_);
-    sieve_size_ = width_ / 240 + 1;
+    init(start, stop, threads);
 
     if (sieve_size_ > sieve_capacity_)
     {
@@ -101,19 +148,7 @@ public:
       sieve_capacity_ = sieve_size_;
     }
 
-    // Even for a very short interval use delta >= cbrt(n) * 8
-    // to ensure R >= 1 and n / m0 < 2^64 for n <= 10^31.
-    maxuint_t n = low_ + width_ / 2;
-    uint64_t min_delta = (uint64_t) std::ceil(std::cbrt(double(n)) * 8);
-    uint64_t delta = max((width_ + 1) / 2, min_delta);
-    uint64_t last = (uint64_t) isqrt(stop);
-    uint64_t limit = min(last, 16 * delta);
-
-    // Each word holds 64 candidates, so primes <= sieve_size_
-    // have roughly 64 or more hits each. Assign whole words
-    // to workers to avoid contention on these frequent updates.
-    uint64_t tiny_limit = max(sieve_size_, 6);
-    tiny_limit = (threads == 1) ? limit : min(tiny_limit, limit);
+    uint64_t tiny_limit = bounds_[0];
 
     parallel_for(threads, [&, threads, tiny_limit](int thread_id)
     {
@@ -126,14 +161,15 @@ public:
       sieve_small<false>(7, tiny_limit, begin * 240, min(end * 240, width_ + 1));
     });
 
+    uint64_t first = uint64_t(start - low_);
     sieve_[0].fetch_and(unset_smaller_[first], std::memory_order_relaxed);
     sieve_[sieve_size_ - 1].fetch_and(unset_larger_[width_ % 240], std::memory_order_relaxed);
 
-    // After all workers finish, split the remaining work by divisor
-    // range. All workers can now update the same sieve words.
-    uint64_t chunks = (threads == 1) ? 1 : 16 * threads;
-    uint64_t dist = max(ceil_div(limit - tiny_limit, chunks), min_chunk_dist);
-    chunks = min(chunks, ceil_div(last - limit, min_chunk_dist));
+    uint64_t delta = delta_;
+    uint64_t limit = limit_;
+    uint64_t last = last_;
+    uint64_t chunks = chunks_;
+    uint64_t small_chunks = bounds_.size() - 1;
 
     // The block length 2R + 1 grows proportionally to m.
     // Geometric ranges contain roughly equal numbers of blocks.
@@ -152,14 +188,12 @@ public:
     RelaxedAtomic<uint64_t> small(0);
     RelaxedAtomic<uint64_t> large(0);
 
-    parallel_for(threads, [&, delta, limit, tiny_limit, chunks, dist, boundary]()
+    // After all workers finish, sieve the remaining chunks.
+    // All workers can now update the same sieve words.
+    parallel_for(threads, [&, delta, chunks, small_chunks, boundary]()
     {
-      for (uint64_t i = small++; tiny_limit + i * dist < limit; i = small++)
-      {
-        uint64_t low = tiny_limit + i * dist + 1;
-        uint64_t high = min(low + dist - 1, limit);
-        sieve_small<true>(low, high, 0, width_ + 1);
-      }
+      for (uint64_t i = small++; i < small_chunks; i = small++)
+        sieve_small<true>(bounds_[i] + 1, bounds_[i + 1], 0, width_ + 1);
 
       for (uint64_t i = large++; i < chunks; i = large++)
         sieve_large(boundary(i) + 1, boundary(i + 1), delta);
@@ -205,6 +239,12 @@ private:
   uint64_t sieve_size_ = 0;
   uint64_t sieve_capacity_ = 0;
   std::unique_ptr<std::atomic<uint64_t>[]> sieve_;
+  uint64_t delta_ = 0;
+  uint64_t last_ = 0;
+  uint64_t limit_ = 0;
+  uint64_t chunks_ = 0;
+  // Chunk i sieves the primes in ]bounds_[i], bounds_[i + 1]]
+  Vector<uint64_t> bounds_;
 
   // Bits can only be cleared during sieving. A stale load
   // can cause a redundant fetch_and(), but cannot lose a hit.
@@ -259,7 +299,7 @@ private:
       if (i % 2 == 0)
         i += prime;
 
-      for (i += begin; i < end; i += 2 * prime)
+      for (i += begin; i < end; i += prime * 2)
       {
         if (shared_words)
           unset_bit(i);
@@ -285,14 +325,14 @@ private:
 
     // Round up sqrt(n / delta) before doubling to avoid overflow
     // in 4 * n and ensure R <= M sqrt(delta / (4n)).
-    uint64_t scale = 2 * ((uint64_t) isqrt(n / delta) + 1);
+    uint64_t scale = ((uint64_t) isqrt(n / delta) + 1) * 2;
     constexpr uint64_t unit = 1ull << 32;
 
     while (M <= last)
     {
       uint64_t R = M / scale;
       uint64_t m0 = M + R;
-      uint64_t end = min(2 * R, last - M);
+      uint64_t end = min(R * 2, last - M);
 
       // delta < 2^40 and high <= 2*n+1 imply R < 2^20
       ASSERT(R >= 1 && R < (1 << 20));
@@ -313,15 +353,15 @@ private:
       uint64_t C = (uint64_t) (n % m0);
       uint64_t A = t / m0;
       uint64_t B = t % m0;
-      auto approx = dioph_appr(B, m0, 2 * R);
+      auto approx = dioph_appr(B, m0, R * 2);
       uint64_t q = approx.q;
       uint64_t inverse = approx.inverse;
 
       // A short requested interval can be much narrower than the
       // one used to choose R. Use its actual radius in the hit bound.
       // The first factor is < 2^43 and q <= 2R < 2^21.
-      uint64_t k = ((4 * (center + 1) + delta + 4 * R) * q) / (4 * M);
-      uint64_t classes = 2 * k + 3;
+      uint64_t k = (((center + 1) * 4 + delta + R * 4) * q) / (M * 4);
+      uint64_t classes = k * 2 + 3;
       uint64_t r0 = 0;
 
       if (classes >= q)
@@ -395,7 +435,7 @@ private:
           r0 -= q;
       }
 
-      M += 2 * R + 1;
+      M += R * 2 + 1;
     }
   }
 };
@@ -433,10 +473,23 @@ T helfgott_prime_sieve(T n,
   // Balance the segments and round their length to whole words
   // so each segment can reuse its allocation in the next batch.
   uint64_t delta = (uint64_t) std::ceil(std::cbrt(x * logx * logx));
-  uint64_t max_size = max(2 * delta + 1, 240);
+  uint64_t max_size = max(delta * 2 + 1, 240);
   uint64_t segments = ceil_div(dist_approx, max_size);
   uint64_t segment_size = ceil_div(dist_approx, segments * 240) * 240;
-  threads = ideal_num_threads((int64_t) isqrt(start), threads, min_chunk_dist);
+
+  // Use a single thread for short divisor ranges, otherwise
+  // use at most one thread per chunk of the first segment.
+  // If there are only 2 chunks, the first one contains just
+  // the few hits of the smallest primes, use a single thread.
+  if (isqrt(start) <= max_serial_dist)
+    threads = 1;
+  else
+  {
+    maxuint_t high = sieve_forward ? start + segment_size - 1 : start;
+    uint64_t chunks = HelfgottPrimeSieve().init(high - segment_size + 1, high, threads);
+    threads = (chunks > 2) ? min(segments * chunks, threads) : 1;
+  }
+
   Vector<HelfgottPrimeSieve> sieves(min(segments, threads));
   double time = 0;
 
