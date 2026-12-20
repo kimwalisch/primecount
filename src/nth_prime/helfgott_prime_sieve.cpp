@@ -216,6 +216,11 @@ private:
       word.fetch_and(~bit, std::memory_order_relaxed);
   }
 
+  /// When shared_words is false, each thread owns a disjoint
+  /// range of sieve words and can use separate loads and stores.
+  /// When true, threads split the sieving primes and may update
+  /// the same word, so they must clear bits using atomic fetch_and().
+  ///
   template <bool shared_words>
   void sieve_small(uint64_t start,
                    uint64_t stop,
