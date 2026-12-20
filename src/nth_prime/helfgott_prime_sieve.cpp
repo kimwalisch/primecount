@@ -305,6 +305,8 @@ private:
           unset_bit(i);
         else
         {
+          // A separate load and store is 12% - 20% faster than
+          // fetch_and() on both AMD Zen 2 and Intel Arrow Lake.
           auto& word = sieve_[i / 240];
           uint64_t bits = word.load(std::memory_order_relaxed);
           word.store(bits & unset_bit_[i % 240], std::memory_order_relaxed);
