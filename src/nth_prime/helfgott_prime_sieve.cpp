@@ -235,8 +235,9 @@ private:
     {
       // Offset of the first odd multiple >= max(low, prime^2)
       T square = T(prime) * prime;
-      uint64_t i = (square >= low) ? uint64_t(square - low)
-                                   : prime - 1 - uint64_t((low - 1) % prime);
+      uint64_t i = (square >= low)
+          ? uint64_t(square - low)
+          : prime - 1 - uint64_t((low - 1) % prime);
 
       if (i % 2 == 0)
         i += prime;
