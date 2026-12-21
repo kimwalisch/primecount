@@ -518,11 +518,14 @@ T helfgott_prime_sieve(T n,
     if (!sieve_forward)
       batch_segments = min(ceil_div(start - 6, segment_size), batch_segments);
 
-    parallel_for(batch_segments, [&, sieve_forward, start, segment_size, threads, batch_segments](int i)
-    {
-      int threads_per_segment = threads / batch_segments;
-      threads_per_segment += (i < threads % batch_segments);
+    // Give each segment the same number of threads for
+    // load balancing. Round up to avoid leaving cores idle.
+    // E.g. with 14 cores and 3 segments we use 5 threads
+    // per segment, oversubscribing by one thread.
+    int threads_per_segment = ceil_div(threads, batch_segments);
 
+    parallel_for(batch_segments, [&, sieve_forward, start, segment_size, threads_per_segment](int i)
+    {
       if (sieve_forward)
       {
         maxuint_t low = start + i * segment_size;

@@ -654,8 +654,8 @@ int main()
   check_sieve<int64_t>(pix + 1, x, pix, 100000000000031, workers);
   check_sieve<int64_t>(pix, x, pix, 99999999999973, workers);
 
-  // A single shared segment, three segments (uneven groups
-  // with four threads) and more segments than threads.
+  // A single shared segment, three segments (two threads
+  // each with four requested) and more segments than threads.
   check_sieve<int64_t>(pix + 1000, x, pix, 100000000033471, threads);
   check_sieve<int64_t>(pix - 1000 + 1, x, pix, 99999999967711, threads);
   check_sieve<int64_t>(pix + 60000, x, pix, 100000001942671, threads);
