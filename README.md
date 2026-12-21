@@ -348,7 +348,7 @@ $\mathrm{R}^{-1}(n)$ and then count the primes up to this guess using the
 prime counting function. Once this is done one starts sieving (using a
 specialized prime sieving algorithm with little memory usage) from there
 on until one finds the actual nth prime. The author has implemented
-```primecount::nth_prime(n)``` this way (option: ```--nth-prime```), it
+```primecount::nth_prime(n)``` this way (CLI option: ```--nth-prime```), it
 finds the nth prime in $O(x^{\frac{2}{3}}/\log^2{x})$ operations using
 $O(\sqrt[3]{x}\ \log^3{x})$ space.
 
