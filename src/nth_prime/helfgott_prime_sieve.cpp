@@ -48,11 +48,7 @@ using namespace primecount;
 
 /// Limit the number of threads and chunks for short divisor ranges
 /// to keep scheduling overhead low.
-constexpr uint64_t min_chunk_dist = 1000000;
-
-/// Divisor ranges <= max_serial_dist have only a few uneven chunks,
-/// a single thread sieves them faster than multiple threads.
-constexpr uint64_t max_serial_dist = 500000;
+constexpr uint64_t min_chunk_dist = 300000;
 
 struct Approximation
 {
@@ -115,10 +111,12 @@ public:
     uint64_t tiny_limit = max(sieve_size_, 6);
     tiny_limit = (threads == 1) ? limit_ : min(tiny_limit, limit_);
 
-    // Split the remaining work by divisor range
-    chunks_ = (threads == 1) ? 1 : threads * 16;
-    uint64_t dist = ceil_div(limit_ - tiny_limit, chunks_);
+    // Split the remaining work by divisor range. Each chunk of
+    // small divisors sets up a primesieve::iterator, hence use
+    // 4x fewer chunks for small divisors than for large ones.
+    uint64_t dist = ceil_div(limit_ - tiny_limit, threads * 4);
     dist = max(min_chunk_dist, dist);
+    chunks_ = (threads == 1) ? 1 : threads * 16;
     chunks_ = min(chunks_, ceil_div(last_ - limit_, min_chunk_dist));
 
     // A prime p has about width / (2p) hits. Hence divide the
@@ -490,15 +488,13 @@ T helfgott_prime_sieve(T n,
 
   // Use a single thread for short divisor ranges, otherwise
   // use at most one thread per chunk of the first segment.
-  // If there are only 2 chunks, the first one contains just
-  // the few hits of the smallest primes, use a single thread.
-  if (isqrt(start) <= max_serial_dist)
+  if (isqrt(start) <= min_chunk_dist)
     threads = 1;
   else
   {
     maxuint_t high = sieve_forward ? start + segment_size - 1 : start;
     uint64_t chunks = HelfgottPrimeSieve().init(high - segment_size + 1, high, threads);
-    threads = (chunks > 2) ? min(segments * chunks, threads) : 1;
+    threads = min(segments * chunks, threads);
   }
 
   Vector<HelfgottPrimeSieve> sieves(min(segments, threads));
