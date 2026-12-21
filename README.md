@@ -345,11 +345,11 @@ The most efficient known method for calculating the nth prime is a combination
 of the prime counting function and a prime sieve. The idea is to closely
 approximate the nth prime using e.g. the inverse Riemann R function
 $\mathrm{R}^{-1}(n)$ and then count the primes up to this guess using the
-prime counting function. Once this is done one starts sieving (e.g. using
-[Helfgott's improved sieve of Eratosthenes](https://arxiv.org/pdf/1712.09130))
-from there on until one finds the actual nth prime. The author has implemented
-```primecount::nth_prime(n)``` this way (option: ```--nth-prime```), it finds
-the nth prime in $O(x^{\frac{2}{3}}/\log^2{x})$ operations using
+prime counting function. Once this is done one starts sieving (using a
+specialized prime sieving algorithm with little memory usage) from there
+on until one finds the actual nth prime. The author has implemented
+```primecount::nth_prime(n)``` this way (option: ```--nth-prime```), it
+finds the nth prime in $O(x^{\frac{2}{3}}/\log^2{x})$ operations using
 $O(\sqrt[3]{x}\ \log^3{x})$ space.
 
 ## C API
