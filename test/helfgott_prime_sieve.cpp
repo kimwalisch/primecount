@@ -1101,6 +1101,11 @@ int main()
   // The initial distance estimate falls short of 7919
   check_sieve<int64_t>(1000, 1000, 168, 7919, threads);
 
+  // A single thread and no large divisors, hence no chunks
+  int64_t x11 = 100000000000;
+  int64_t pi11 = 4118054813;
+  check_sieve<int64_t>(pi11 + 1000, x11, pi11, primesieve::nth_prime(1000, x11), 1);
+
   int64_t x = 100000000000000;
   int64_t pix = 3204941750802;
 

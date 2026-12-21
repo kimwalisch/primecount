@@ -488,7 +488,9 @@ T helfgott_prime_sieve(T n,
 
   // Use a single thread for short divisor ranges, otherwise
   // use at most one thread per chunk of the first segment.
-  if (isqrt(start) <= min_chunk_dist)
+  // With 1 thread, init() returns 0 chunks if there are no
+  // large divisors.
+  if (threads <= 1 || isqrt(start) <= min_chunk_dist)
     threads = 1;
   else
   {
