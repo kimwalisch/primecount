@@ -1,5 +1,10 @@
-Changes in primecount-9.2, 2026-12-18
+Changes in primecount-9.2, 2026-12-21
 
+* nth_prime.cpp: Use Helfgott's improved sieve of Eratosthenes with one shared atomic bit array per segment.
+* helfgott_prime_sieve.cpp: Balance the work of small sieving primes, use at most one thread per chunk.
+* helfgott_prime_sieve.cpp: Skip sieve word loads for multiples of 3 and 5, avoiding most cache misses.
+* helfgott_prime_sieve.cpp: Use more threads for short divisor ranges and fewer chunks of small divisors, up to 1.4x faster sieving.
+* nth_prime.cpp: Reject indices above the documented 128-bit limit of 10^29 before counting primes.
 * RiemannR.cpp: Improve RiemannR(x) accuracy and speed using a rearranged Gram series.
 * RiemannR.cpp: Use the same templates for all floating-point types.
 * LogarithmicIntegral.cpp: Use the same faster, more accurate series for all floating-point types.

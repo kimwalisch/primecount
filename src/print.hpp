@@ -46,18 +46,12 @@ void print_status(const std::string& status);
 void print_gourdon(maxint_t x, int64_t y, int64_t k, int threads);
 void print_gourdon_vars(maxint_t x, int64_t y, int64_t k, int threads);
 
-void print_nth_prime_sieve(uint64_t n,
-                           bool sieve_forward,
-                           uint64_t dist_approx,
-                           uint64_t thread_dist,
-                           int threads);
-
-void print_nth_prime_sieve(uint64_t n,
-                           bool sieve_forward,
-                           uint64_t dist_approx,
-                           uint64_t thread_dist,
-                           int main_threads,
-                           int threads_per_segment);
+void print_helfgott_prime_sieve(uint64_t n,
+                                bool sieve_forward,
+                                uint64_t dist_approx,
+                                uint64_t segment_size,
+                                uint64_t segments,
+                                int threads);
 
 } // namespace
 
