@@ -117,7 +117,8 @@ public:
 
     // Split the remaining work by divisor range
     chunks_ = (threads == 1) ? 1 : threads * 16;
-    uint64_t dist = max(ceil_div(limit_ - tiny_limit, chunks_), min_chunk_dist);
+    uint64_t dist = ceil_div(limit_ - tiny_limit, chunks_);
+    dist = max(min_chunk_dist, dist);
     chunks_ = min(chunks_, ceil_div(last_ - limit_, min_chunk_dist));
 
     // A prime p has about width / (2p) hits. Hence divide the
