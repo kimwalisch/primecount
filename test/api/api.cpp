@@ -10,6 +10,7 @@
 
 #include <primecount.hpp>
 #include <primecount-internal.hpp>
+#include <imath.hpp>
 #include <int128_t.hpp>
 
 #include <stdint.h>
@@ -79,20 +80,25 @@ int main()
   check(res128.lo == 22801763489 && res128.hi == 0);
 
 #ifdef HAVE_INT128_T
-  try {
-    int128_t negative_n = -(int128_t(1) << 64) + 1;
-    std::cout << "nth_prime(-2^64 + 1) throws primecount_error: ";
-    negative_n = nth_prime(negative_n);
-    std::cout << "  ERROR" << std::endl;
-    return 1;
-  }
-  catch(primecount_error&)
+  int128_t negative_n = -(int128_t(1) << 64) + 1;
+  int128_t max_n = ipow<29>(int128_t(10));
+
+  for (int128_t invalid_n : { negative_n, max_n + 1 })
   {
-    std::cout << "  OK" << std::endl;
+    std::cout << "nth_prime(" << invalid_n << ") throws primecount_error: ";
+    try {
+      nth_prime(invalid_n);
+      std::cout << "  ERROR" << std::endl;
+      return 1;
+    }
+    catch (const primecount_error&)
+    {
+      std::cout << "  OK" << std::endl;
+    }
   }
 #endif
 
-  // Check n >= primecount max n of ~ 10^29.
+  // Check n > primecount max n of 10^29.
   // primecount must detect issue and throw an exception.
   try {
     std::cout << "nth_prime(2^114) throws primecount_error: ";

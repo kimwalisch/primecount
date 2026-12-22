@@ -35,9 +35,9 @@
 #include <FastDivider.hpp>
 #include <generate_primes.hpp>
 #include <imath.hpp>
-#include <int128_t.hpp>
 #include <macros.hpp>
 #include <min.hpp>
+#include <threadpool/parallel.hpp>
 #include <PiTable.hpp>
 #include <Vector.hpp>
 
@@ -167,7 +167,7 @@ T C1_hyperbola_fastdivider(T xlow,
 
   if (sqrt_xp >= low && sqrt_xp < high)
   {
-    // M(H) * phi(H, b - 1) = (1 - u) * (u + 2)
+    // M_p(H) * Phi_p(H) = (1 - u) * (u + 2)
     // = 2 - u * (u + 1) with u = pi[H] - b
     uint64_t u = segmentedPi[sqrt_xp] - b;
     sum += 2 - T(u) * (u + 1);
@@ -275,27 +275,167 @@ T C2_fastdivider(T xlow,
   return sum;
 }
 
-/// Compute A + C
+/// Compute this thread's contribution to A + C.
+/// The load balancer repeatedly assigns chunks covering
+/// [low, low + segment_size * segments[.
+///
 template <typename T,
           typename Primes>
-T AC_OpenMP_fastdivider(T x,
+T AC_thread_fastdivider(T x,
                         int64_t y,
                         int64_t k,
                         int64_t x_star,
+                        int64_t x13,
+                        int64_t sqrtx,
+                        int64_t xy,
+                        int64_t pi_y,
+                        int64_t max_clustered_global,
+                        int64_t sqrty,
+                        int64_t pi_sqrty,
+                        int64_t pi_root3_xy,
                         const PiTable& pi,
                         const Primes& primes,
-                        int threads,
-                        bool is_print)
+                        const Vector<FastDivider>& fprimes,
+                        const Vector<int64_t>& mertens_y,
+                        LoadBalancerAC& loadBalancer)
 {
   T sum = 0;
+
+  // SegmentedPiTable is accessed very frequently.
+  // In order to get good performance it is important that
+  // SegmentedPiTable fits into the CPU's cache.
+  // Hence we use a small segment_size of x^(1/4).
+  SegmentedPiTable segmentedPi;
+  ThreadDataAC thread;
+
+  // for (low = 0; low < sqrt(x); low += segment_size)
+  while (loadBalancer.get_work(thread))
+  {
+    int64_t low = thread.low;
+    int64_t segment_size = thread.segment_size;
+    int64_t limit = low + thread.segments * segment_size;
+    limit = min(limit, sqrtx);
+
+    for (; low < limit; low += segment_size)
+    {
+      // Current segment [low, high[
+      int64_t high = low + segment_size;
+      high = min(high, sqrtx);
+      segmentedPi.init(low, high, limit);
+
+      // We measure the thread computation time excluding the
+      // first expensive initialization of the segmentedPi
+      // lookup table. If the thread computation time is close
+      // to 0 then we increase the number of segments in the
+      // loadBalancer which should improve performance.
+      if (low == thread.low)
+        thread.secs = get_time();
+
+      int64_t pi_sqrt_low = pi[isqrt(low)];
+      T xlow = x / max(low, 1);
+      T xhigh = x / high;
+
+      // The C1 hyperbola terms have positions < p^2 <= y
+      if (low < y)
+      {
+        int64_t min_c1 = max(k, pi_root3_xy);
+        int64_t min_c1_prime = min(xy / high, sqrty);
+        min_c1 = max3(min_c1, pi_sqrt_low, pi[min_c1_prime]) + 1;
+
+        // C1 formula: pi[(x/y)^(1/3)] < b <= pi[sqrt(y)]
+        for (int64_t b = min_c1; b <= pi_sqrty; b++)
+        {
+          int64_t prime = primes[b];
+          T xp = x / prime;
+
+          if (xp <= FastDivider::max())
+            sum += C1_hyperbola_fastdivider(xlow, xhigh, uint64_t(xp), y, b, mertens_y[b], prime, fprimes, pi, segmentedPi);
+          else
+            sum += C1_hyperbola(xlow, xhigh, xp, y, b, mertens_y[b], primes, pi, segmentedPi);
+        }
+      }
+
+      int64_t min_c2 = max3(k, pi_root3_xy, pi_sqrty);
+      int64_t min_c2_prime = min(xy / high, x_star);
+      min_c2 = max3(min_c2, pi_sqrt_low, pi[min_c2_prime]) + 1;
+      int64_t x_div_high2 = fast_div64(xhigh, high);
+      int64_t min_a = pi[in_between(x_star, x_div_high2, x13)] + 1;
+
+      // Upper bound of A & C2 formulas:
+      // x / (p * q) >= low
+      // p * next_prime(p) <= x / low
+      // p <= sqrt(x / low)
+      int64_t sqrt_xlow = isqrt(xlow);
+      int64_t max_c2 = pi[min(sqrt_xlow, x_star)];
+      T max_c2_prime = xlow / max(max_clustered_global, 1);
+      int64_t max_c2_clustered = pi[min3(max_c2_prime, sqrt_xlow, x_star)];
+      int64_t min_c2_sparse = pi[min(x_div_high2, x_star)] + 1;
+      min_c2_sparse = max3(min_c2, min_c2_sparse, max_c2_clustered + 1);
+      int64_t max_a = pi[min(sqrt_xlow, x13)];
+
+      // C2 formula: pi[sqrt(y)] < b <= pi[x_star]
+      for (int64_t b = min_c2; b <= max_c2_clustered; b++)
+      {
+        int64_t prime = primes[b];
+        T xp = x / prime;
+
+        if (xp <= FastDivider::max())
+          sum += C2_fastdivider(xlow, xhigh, uint64_t(xp), y, b, pi_y, max_clustered_global, prime, fprimes, pi, segmentedPi);
+        else
+          sum += C2(xlow, xhigh, xp, y, b, pi_y, max_clustered_global, primes, pi, segmentedPi);
+      }
+
+      // C2 formula: pi[sqrt(y)] < b <= pi[x_star]
+      for (int64_t b = min_c2_sparse; b <= max_c2; b++)
+      {
+        int64_t prime = primes[b];
+        T xp = x / prime;
+
+        if (xp <= FastDivider::max())
+          sum += C2_fastdivider(xlow, xhigh, uint64_t(xp), y, b, pi_y, max_clustered_global, prime, fprimes, pi, segmentedPi);
+        else
+          sum += C2(xlow, xhigh, xp, y, b, pi_y, max_clustered_global, primes, pi, segmentedPi);
+      }
+
+      // A formula: pi[x_star] < b <= pi[x13]
+      for (int64_t b = min_a; b <= max_a; b++)
+      {
+        int64_t prime = primes[b];
+        T xp = x / prime;
+
+        if (xp <= FastDivider::max())
+          sum += A_fastdivider(xlow, xhigh, uint64_t(xp), y, prime, fprimes, pi, segmentedPi);
+        else
+          sum += A(xlow, xhigh, xp, y, b, primes, pi, segmentedPi);
+      }
+    }
+  }
+
+  return sum;
+}
+
+/// Compute A + C
+template <typename T,
+          typename Primes>
+T AC_parallel_fastdivider(T x,
+                          int64_t y,
+                          int64_t k,
+                          int64_t x_star,
+                          const PiTable& pi,
+                          const Primes& primes,
+                          int threads,
+                          bool is_print)
+{
   int64_t x13 = iroot<3>(x);
   int64_t sqrtx = isqrt(x);
   int64_t xy = x / y;
 
   // These load balancing settings work well on my
   // dual-socket AMD EPYC 7642 server with 192 CPU cores.
+  // AC's work increases with alpha (y), hence the number
+  // of threads only depends on x and not on x / y.
   int64_t thread_threshold = 1000;
-  int max_threads = (int) std::pow(xy, 1 / 3.7);
+  int max_threads = (int) (std::sqrt(x13) / 4);
   threads = min(threads, max_threads);
   threads = ideal_num_threads(x13, threads, thread_threshold);
   INDETERMINATE LoadBalancerAC loadBalancer(sqrtx, y, threads, is_print);
@@ -311,18 +451,20 @@ T AC_OpenMP_fastdivider(T x,
   Vector<FastDivider> fprimes;
   fprimes.resize(primes.size());
 
-  int64_t min_thread_size = (int64_t) 1e6;
+  // These load balancing settings work well on my
+  // dual-socket AMD EPYC 7642 server with 192 CPU cores.
   int64_t primes_size = fprimes.size();
-  int init_threads = ideal_num_threads(primes_size, threads, min_thread_size);
+  int64_t init_threshold = 60;
+  int init_threads = ideal_num_threads(isqrt(primes_size), threads, init_threshold);
   int64_t thread_dist = ceil_div(primes_size, init_threads);
 
-  #pragma omp parallel for num_threads(init_threads) schedule(static, 1)
-  for (int64_t low = 1; low < primes_size; low += thread_dist)
+  parallel_for(init_threads, [&, primes_size, thread_dist](int thread_id)
   {
+    int64_t low = 1 + thread_dist * thread_id;
     int64_t high = min(low + thread_dist, primes_size);
     for (int64_t i = low; i < high; i++)
       fprimes[i] = FastDivider(primes[i]);
-  }
+  });
 
   // In order to reduce the thread creation & destruction
   // overhead we reuse the same threads throughout the
@@ -332,118 +474,14 @@ T AC_OpenMP_fastdivider(T x,
   // 2) Computation of the C2 formula.
   // 3) Computation of the A formula.
   //
-  #pragma omp parallel num_threads(threads) reduction(+: sum)
+  T sum = parallel_sum<T>(threads, [&, x, y, k, x_star, x13, sqrtx, xy, pi_y,
+                                    max_clustered_global, sqrty, pi_sqrty, pi_root3_xy]()
   {
-    // SegmentedPiTable is accessed very frequently.
-    // In order to get good performance it is important that
-    // SegmentedPiTable fits into the CPU's cache.
-    // Hence we use a small segment_size of x^(1/4).
-    SegmentedPiTable segmentedPi;
-    ThreadDataAC thread;
-
-    // for (low = 0; low < sqrt(x); low += segment_size)
-    while (loadBalancer.get_work(thread))
-    {
-      int64_t low = thread.low;
-      int64_t segment_size = thread.segment_size;
-      int64_t limit = low + thread.segments * segment_size;
-      limit = min(limit, sqrtx);
-
-      for (; low < limit; low += segment_size)
-      {
-        // Current segment [low, high[
-        int64_t high = low + segment_size;
-        high = min(high, sqrtx);
-        segmentedPi.init(low, high, limit);
-
-        // We measure the thread computation time excluding the
-        // first expensive initialization of the segmentedPi
-        // lookup table. If the thread computation time is close
-        // to 0 then we increase the number of segments in the
-        // loadBalancer which should improve performance.
-        if (low == thread.low)
-          thread.secs = get_time();
-
-        int64_t pi_sqrt_low = pi[isqrt(low)];
-        T xlow = x / max(low, 1);
-        T xhigh = x / high;
-
-        // The C1 hyperbola terms have positions < p^2 <= y
-        if (low < y)
-        {
-          int64_t min_c1 = max(k, pi_root3_xy);
-          int64_t min_c1_prime = min(xy / high, sqrty);
-          min_c1 = max3(min_c1, pi_sqrt_low, pi[min_c1_prime]) + 1;
-
-          // C1 formula: pi[(x/y)^(1/3)] < b <= pi[sqrt(y)]
-          for (int64_t b = min_c1; b <= pi_sqrty; b++)
-          {
-            int64_t prime = primes[b];
-            T xp = x / prime;
-
-            if (xp <= FastDivider::max())
-              sum += C1_hyperbola_fastdivider(xlow, xhigh, uint64_t(xp), y, b, mertens_y[b], prime, fprimes, pi, segmentedPi);
-            else
-              sum += C1_hyperbola(xlow, xhigh, xp, y, b, mertens_y[b], primes, pi, segmentedPi);
-          }
-        }
-
-        int64_t min_c2 = max3(k, pi_root3_xy, pi_sqrty);
-        int64_t min_c2_prime = min(xy / high, x_star);
-        min_c2 = max3(min_c2, pi_sqrt_low, pi[min_c2_prime]) + 1;
-        int64_t x_div_high2 = fast_div64(xhigh, high);
-        int64_t min_a = pi[in_between(x_star, x_div_high2, x13)] + 1;
-
-        // Upper bound of A & C2 formulas:
-        // x / (p * q) >= low
-        // p * next_prime(p) <= x / low
-        // p <= sqrt(x / low)
-        int64_t sqrt_xlow = isqrt(xlow);
-        int64_t max_c2 = pi[min(sqrt_xlow, x_star)];
-        T max_c2_prime = xlow / max(max_clustered_global, 1);
-        int64_t max_c2_clustered = pi[min3(max_c2_prime, sqrt_xlow, x_star)];
-        int64_t min_c2_sparse = pi[min(x_div_high2, x_star)] + 1;
-        min_c2_sparse = max3(min_c2, min_c2_sparse, max_c2_clustered + 1);
-        int64_t max_a = pi[min(sqrt_xlow, x13)];
-
-        // C2 formula: pi[sqrt(y)] < b <= pi[x_star]
-        for (int64_t b = min_c2; b <= max_c2_clustered; b++)
-        {
-          int64_t prime = primes[b];
-          T xp = x / prime;
-
-          if (xp <= FastDivider::max())
-            sum += C2_fastdivider(xlow, xhigh, uint64_t(xp), y, b, pi_y, max_clustered_global, prime, fprimes, pi, segmentedPi);
-          else
-            sum += C2(xlow, xhigh, xp, y, b, pi_y, max_clustered_global, primes, pi, segmentedPi);
-        }
-
-        // C2 formula: pi[sqrt(y)] < b <= pi[x_star]
-        for (int64_t b = min_c2_sparse; b <= max_c2; b++)
-        {
-          int64_t prime = primes[b];
-          T xp = x / prime;
-
-          if (xp <= FastDivider::max())
-            sum += C2_fastdivider(xlow, xhigh, uint64_t(xp), y, b, pi_y, max_clustered_global, prime, fprimes, pi, segmentedPi);
-          else
-            sum += C2(xlow, xhigh, xp, y, b, pi_y, max_clustered_global, primes, pi, segmentedPi);
-        }
-
-        // A formula: pi[x_star] < b <= pi[x13]
-        for (int64_t b = min_a; b <= max_a; b++)
-        {
-          int64_t prime = primes[b];
-          T xp = x / prime;
-
-          if (xp <= FastDivider::max())
-            sum += A_fastdivider(xlow, xhigh, uint64_t(xp), y, prime, fprimes, pi, segmentedPi);
-          else
-            sum += A(xlow, xhigh, xp, y, b, primes, pi, segmentedPi);
-        }
-      }
-    }
-  }
+    return AC_thread_fastdivider(x, y, k, x_star, x13, sqrtx, xy, pi_y,
+                                 max_clustered_global, sqrty, pi_sqrty,
+                                 pi_root3_xy, pi, primes, fprimes, mertens_y,
+                                 loadBalancer);
+  });
 
   return sum;
 }

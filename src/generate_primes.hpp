@@ -51,9 +51,11 @@ Vector<int8_t> generate_moebius(int64_t max, const Vector<uint32_t>& primes);
 ///
 Vector<uint32_t> generate_lpf(int64_t max, const Vector<uint32_t>& primes);
 
-/// Returns a vector with the values
-/// mertens_y[b] = sum_{n <= y, lpf(n) > primes[b]} mu(n),
+/// For p = primes[b] and k < b <= pi[sqrt(y)], returns
+/// mertens_y[b] = sum_{n <= y, lpf(n) > p} mu(n)
 /// restricted to integers with at most two prime factors.
+/// For y < p^3 this is the full prefix M_p(y) used by AC and D.
+/// For p^3 <= y < p^4, D adds a three-factor boundary correction.
 ///
 Vector<int64_t> generate_mertens_y(int64_t y, int64_t k, const Vector<uint32_t>& primes, const PiTable& pi);
 Vector<int64_t> generate_mertens_y(int64_t y, int64_t k, const Vector<int64_t>& primes, const PiTable& pi);

@@ -4,7 +4,7 @@ These instructions apply throughout the primecount repository.
 
 ## Project overview
 
-primecount is a command-line program and C/C++ library for computing π(x), the number of primes less than or equal to x. It uses highly optimized combinatorial prime-counting algorithms with OpenMP parallelization. Gourdon's algorithm is the default.
+primecount is a command-line program and C/C++ library for computing π(x), the number of primes less than or equal to x. It uses highly optimized combinatorial prime-counting algorithms, parallelized using primecount's own thread pool (`src/threadpool/parallel.hpp`, `src/threadpool/ThreadPool.cpp`). Gourdon's algorithm is the default.
 
 Read `README.md` once at the beginning of each new session before making code changes to understand the project's capabilities, usage, and algorithm overview. Consult relevant sections again as needed. Use the build and verification instructions in this `AGENTS.md` when developing.
 
@@ -57,6 +57,7 @@ Keep changes limited to the requested task. Avoid unrelated refactoring, renamin
 - Source files that use `ENABLE_<ISA>` macros must include `<cpu_arch_macros.hpp>`. This is not required for files that use only `ENABLE_MULTIARCH_<ISA>`, since those macros are defined by the build system.
 - Annotate multiarch SIMD functions with the macros from `include/macros.hpp`: `PRIMECOUNT_TARGET_ENTRY(isa)` for functions called from scalar code, and `PRIMECOUNT_TARGET_ATTRIBUTE(isa)` for helpers called only from other SIMD functions (helpers may also use `ALWAYS_INLINE`). Give helpers the same `isa` string as the entry function that calls them; otherwise GCC/Clang cannot inline them. Never call a helper from scalar code, and never pass SIMD vector types into or out of an entry function: with native MSVC, SIMD code inlined into scalar code can crash with an illegal instruction. Use the same annotation on a function's declaration and definition.
 - Split overly complicated expressions, especially nested `min()`/`max()` calls combined with table lookups, into simpler intermediate calculations.
+- Put constants last in multiplications, e.g. `threads * 16` and `delta * 2 + 1` rather than `16 * threads` and `2 * delta + 1`.
 - Do not use `UINT64_C(...)` or similar integer-constant macros.
 - The CMake cache is shared with the vendored primesieve and with parent projects that use `add_subdirectory()`, hence compiler check and library search results use the `PRIMECOUNT_` prefix, e.g. `PRIMECOUNT_MULTIARCH_ARM_SVE`, whereas public `BUILD_*` and `WITH_*` options keep their names.
 
@@ -83,6 +84,22 @@ Prefer primecount's internal utilities over C++ standard library equivalents. Ch
 - For new min/max calls, follow the convention of the surrounding snippet or function when the arguments have the same type and require no casts. Use the internal helpers when mixed types would otherwise require explicit casts. Do not add `min.hpp` solely to replace suitable standard-library calls.
 - `include/min.hpp` also provides `min3(a, b, c)` and `max3(a, b, c)` for three arguments with similar mixed-type support; `min3()` returns the last argument's type and `max3()` returns the first argument's type.
 - Use `in_between(lower, value, upper)` from `include/imath.hpp` instead of `std::clamp()`. Note that the lower bound is the first argument and the value being clamped is the second.
+- When the related code uses a `PiTable`, get the vector of primes from it, e.g. `PiTable pi(max, threads); auto primes = pi.get_primes<int64_t>(max, threads);`. This uses multiple threads and extracts the primes from the already initialized `PiTable` using only O(n / log n) operations, whereas `generate_primes<int64_t>(max)` from `src/generate_primes.hpp` uses a single thread and the segmented sieve of Eratosthenes, which uses O(n log log n) operations. Use `generate_primes<T>(max)` only if no `PiTable` is used in the related code.
+
+## Multi-threading
+
+primecount uses its own thread pool (`src/threadpool/ThreadPool.cpp`), not OpenMP. Write multi-threaded code using `parallel_for()` and `parallel_sum()` from `src/threadpool/parallel.hpp`; do not add OpenMP pragmas or create `std::thread` objects in algorithm code.
+
+- `parallel_for(threads, func)` calls `func(thread_id)` exactly once for every thread_id in `[0, threads[`, a function that does not use its thread_id may omit the parameter: `func()`. Unlike other `parallel_for()` implementations, every thread_id uses its own thread, hence `threads` is a thread count, not a number of work items. The calling thread runs id 0 and `threads <= 1` runs inline. Like OpenMP, a job runs with all its threads, even if other jobs already use all CPUs. Still, an id must never wait for another id: when the CPUs are oversubscribed, a waiting id takes CPU time from the ids it waits for. Distribute work using `RelaxedAtomic` counters or the load balancers, and replace barriers with consecutive jobs.
+- Use `parallel_sum<T>(threads, func)` instead of shared accumulators: each id adds up its partial sum in a local `T` variable and returns it.
+- Nested jobs are supported, a nested job borrows idle workers and creates new workers if none are idle.
+- In multiarch SIMD builds, a job lambda's call operator has its own target options. An unannotated lambda can use the baseline ISA even when its enclosing function has a SIMD target attribute. A target mismatch can leave repeated calls to SIMD helpers out of line in hot loops. Calls to `ALWAYS_INLINE` helpers can fail to compile. [GCC inlining rules for x86](https://gcc.gnu.org/onlinedocs/gcc/x86-Attributes.html#Inlining-rules) and [AArch64](https://gcc.gnu.org/onlinedocs/gcc/AArch64-Attributes.html).
+- In multiarch SIMD code, call `parallel_for()` and `parallel_sum()` from functions without target attributes. From their job lambdas, call the SIMD implementation through a function annotated with `PRIMECOUNT_TARGET_ENTRY(isa)`. See `D_parallel()` in [D.cpp](src/gourdon/D.cpp).
+- Call `parallel_for()` or `parallel_sum()` from a SIMD-targeted function only as an exception explicitly approved by the software developer. In that case, annotate the job lambda with the same target attribute as the enclosing function.
+- In job lambdas, capture small builtin types such as integers, `bool`, `double`, pointers and small structs by value, listed in declaration order, e.g. `[&, x, y, k](int thread_id)` or `[&, x, y, k]()`. This improves register allocation: each thread runs its own copy of `func`, hence the compiler can keep by-value captures in registers, whereas variables captured by reference are shared with other threads and must be reloaded from memory, e.g. after function calls. A small struct has at most 4 members of builtin types, hence the compiler can keep its members in registers too. Capture by reference only large objects, e.g. containers and structs with many members, and variables shared or modified by multiple threads. Do not use `[=]`.
+- `func` must be copyable, lambdas that capture move-only types such as `Vector` by value do not compile.
+- `max_threads()` returns the default number of threads, the number of CPUs in the process's affinity mask. The threads of each job must never exceed `max_threads()`, in primecount's code as well as in the unit tests; `parallel_for()` and hence `parallel_sum()` assert `threads <= max_threads()` in debug builds. Since every thread_id runs on its own thread, a job that is accidentally given a number of work items as its thread count would still compute correct results, but it would create up to one thread per work item and become very slow or fail due to resource exhaustion. Compute thread counts using `ideal_num_threads()` from the caller's thread count, and cap fixed thread counts in tests, e.g. `std::min(4, get_num_threads())`, because CI machines may have only 1 or 2 CPUs. On Linux, run the Debug tests under `taskset -c 0` and `taskset -c 0-1` to check this.
+- The thread pool's workers run libprimecount's code until the process exits. Hence `pin_library()` in `ThreadPool.cpp` prevents libprimecount from being unloaded once the thread pool is used: on Windows using `GetModuleHandleExW()` with `GET_MODULE_HANDLE_EX_FLAG_PIN`, on POSIX systems using `dlopen()` with `RTLD_NODELETE` (see `cmake/pin_library.cmake`). `FreeLibrary()` and `dlclose()` then never unload libprimecount.
 
 ## Code comments
 
@@ -117,7 +134,7 @@ Use MSYS2 MinGW-w64 GCC in the UCRT64 environment as the primary Windows compile
 
 Prepend that directory to `PATH` in every new shell used to configure, build, or run tests. This makes both the build tools and their runtime DLLs available. Set the compiler and make program explicitly as shown below to avoid tool discovery delays.
 
-The following PowerShell commands were verified on this PC using the `Unix Makefiles` generator from `doc/Build.md`, CMake 4.4.3, and GCC 16.2.0. Run them from the repository root. `build-agents-msys2-gcc` is an ignored build directory; reuse it when its compiler and generator match, or choose a fresh build directory when they differ.
+The following PowerShell commands were verified on this PC using the `Unix Makefiles` generator from `doc/BUILD.md`, CMake 4.4.3, and GCC 16.2.0. Run them from the repository root. `build-agents-msys2-gcc` is an ignored build directory; reuse it when its compiler and generator match, or choose a fresh build directory when they differ.
 
 ```powershell
 $env:Path = 'C:\msys64\ucrt64\bin;' + $env:Path
@@ -158,7 +175,7 @@ Always build and run all of the following checks after code changes, using a sep
 
 In PowerShell, use `.\primecount.exe` as shown above. Check every command's exit status and report any failures or checks that could not be completed.
 
-See `doc/Build.md` for general build instructions and `test/README.md` for additional testing options.
+See `doc/BUILD.md` for general build instructions and `test/README.md` for additional testing options.
 
 ## Windows Python process cleanup
 

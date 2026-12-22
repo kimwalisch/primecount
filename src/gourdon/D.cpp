@@ -30,6 +30,7 @@
 #include <int128_t.hpp>
 #include <LoadBalancerS2.hpp>
 #include <macros.hpp>
+#include <threadpool/parallel.hpp>
 #include <print.hpp>
 #include <PiTable.hpp>
 
@@ -149,14 +150,14 @@ string_view_t D_algo_name()
 /// a new computation.
 ///
 template <typename T, typename Primes, typename FactorTable>
-T D_OpenMP(T x,
-           int64_t y,
-           int64_t k,
-           const PiTable& pi,
-           const Primes& primes,
-           const FactorTable& factor,
-           int threads,
-           bool is_print)
+T D_parallel(T x,
+             int64_t y,
+             int64_t k,
+             const PiTable& pi,
+             const Primes& primes,
+             const FactorTable& factor,
+             int threads,
+             bool is_print)
 {
   // Hard special leaves satisfy m > p and
   // p^3 * m <= x, hence p^4 < x.
@@ -166,31 +167,41 @@ T D_OpenMP(T x,
 
   // These load balancing settings work well on my
   // dual-socket AMD EPYC 7642 server with 192 CPU cores.
-  int64_t thread_threshold = 1 << 20;
-  int max_threads = (int) std::pow(xy, 1 / 3.7);
-  threads = std::min(threads, max_threads);
-  threads = ideal_num_threads(xy, threads, thread_threshold);
+  // The work of D depends mostly on x. For small alpha
+  // the sieving work (x / y) and for large alpha the
+  // work of the special leaves (y) requires more threads.
+  int64_t sqrtx = isqrt(x);
+  int64_t thread_threshold = 40000;
+  double max_threads = x14 / 40.0;
+  max_threads = std::max(max_threads, std::sqrt(xy) / 300);
+  max_threads = std::max(max_threads, std::sqrt(y) / 30);
+  threads = std::min(threads, (int) max_threads);
+  threads = ideal_num_threads(sqrtx, threads, thread_threshold);
 
-  // Used for printing the status: position of the first hard
-  // special leaves, x^(2/5) using the hyperbola method,
-  // x / y^(4/3) for large y and x / y^(3/2) if y < x^(2/5).
+  // Position where the work of the special leaves
+  // becomes significant, i.e. roughly 0.1% to a few
+  // percent of the special leaves are below it.
+  // Used by the thread load balancer and the status.
+  // 1.6473 * x^(2/5) using the hyperbola method,
+  // 1.1504 * x / y^(4/3) for large y and
+  // 2.0473 * x / y^(3/2) if y < x^(2/5).
   double xd = (double) x;
   double yd = (double) y;
-  double leaves_low = std::pow(xd, 2 / 5.0);
-  leaves_low = std::min(leaves_low, 0.75 * xd / std::pow(yd, 4 / 3.0));
-  leaves_low = std::max(leaves_low, xd / (yd * std::sqrt(yd)));
+  double leaves_start = 1.6473 * std::pow(xd, 2 / 5.0);
+  leaves_start = std::min(leaves_start, 1.1504 * xd / std::pow(yd, 4 / 3.0));
+  leaves_start = std::max(leaves_start, 2.0473 * xd / (yd * std::sqrt(yd)));
 
   // The sieving work relative to the work of the special
   // leaves decreases if alpha is increased.
   double alpha = get_alpha(x, y);
   double default_alpha = get_alpha_gourdon(x);
-  double sieve_factor = std::pow(default_alpha / alpha, 1.05);
-  INDETERMINATE LoadBalancerS2 loadBalancer(x, y, xy, leaves_low, sieve_factor, threads, is_print);
-  using UT = typename pstd::make_unsigned<T>::type;
-  UT sum = 0;
+  double sieve_work = 0.0149 * std::pow(default_alpha / alpha, 1.082);
+  WorkModelS2 model(leaves_start, sieve_work, 1.9307, 0.41271, 0.34966);
+  INDETERMINATE LoadBalancerS2 loadBalancer(x, y, xy, model, threads, is_print);
 
-  #pragma omp parallel num_threads(threads) reduction(+: sum)
+  T sum = parallel_sum<T>(threads, [&, x, y, k, x14, xy]()
   {
+    T sum = 0;
     ThreadData thread;
 
     while (loadBalancer.get_work(thread))
@@ -200,7 +211,9 @@ T D_OpenMP(T x,
       thread.stop_time = get_time();
       sum += thread.sum;
     }
-  }
+
+    return sum;
+  });
 
   return sum;
 }
@@ -228,9 +241,9 @@ int64_t D(int64_t x,
     time = get_time();
   }
 
-  FactorTable<uint16_t> factor(y, threads);
   auto primes = pi.get_primes<uint32_t>(y, threads);
-  int64_t sum = D_OpenMP(x, y, k, pi, primes, factor, threads, is_print);
+  FactorTable<uint16_t> factor(y, pi, primes, threads);
+  int64_t sum = D_parallel(x, y, k, pi, primes, factor, threads, is_print);
 
   if (is_print)
     print("D", sum, time);
@@ -261,27 +274,27 @@ int128_t D(int128_t x,
 
   int128_t sum;
 
-  // Use 16-bit factor table entries whenever possible.
+  // Uses less memory
   if (y <= FactorTable<uint16_t>::max())
   {
-    FactorTable<uint16_t> factor(y, threads);
-
     if (y <= UINT32_MAX)
     {
       auto primes = pi.get_primes<uint32_t>(y, threads);
-      sum = D_OpenMP(x, y, k, pi, primes, factor, threads, is_print);
+      FactorTable<uint16_t> factor(y, pi, primes, threads);
+      sum = D_parallel(x, y, k, pi, primes, factor, threads, is_print);
     }
     else
     {
       auto primes = pi.get_primes<int64_t>(y, threads);
-      sum = D_OpenMP(x, y, k, pi, primes, factor, threads, is_print);
+      FactorTable<uint16_t> factor(y, pi, primes, threads);
+      sum = D_parallel(x, y, k, pi, primes, factor, threads, is_print);
     }
   }
   else
   {
-    FactorTable<uint32_t> factor(y, threads);
     auto primes = pi.get_primes<int64_t>(y, threads);
-    sum = D_OpenMP(x, y, k, pi, primes, factor, threads, is_print);
+    FactorTable<uint32_t> factor(y, pi, primes, threads);
+    sum = D_parallel(x, y, k, pi, primes, factor, threads, is_print);
   }
 
   if (is_print)

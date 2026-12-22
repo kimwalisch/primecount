@@ -90,7 +90,7 @@ ALWAYS_INLINE T sum_pi(T xp,
   return sum;
 }
 
-/// Returns Phi2(t) - M2(t) for p = primes[b] and t >= p^2,
+/// Returns E2(t) = Phi2(t) - M2(t) for p = primes[b] and t >= p^2,
 /// restricting both prefixes to at most two prime factors.
 /// This equals phi(t, b - 1) - M(t) when t < p^3.
 ///
@@ -102,10 +102,11 @@ ALWAYS_INLINE int64_t phi_minus_mertens(int64_t t,
   return 2 * pi[t] + pi[t / p] + pi[isqrt(t)] - 4 * b + 2;
 }
 
-/// Sum phi_minus_mertens(X/q) over the primes q in (min_n, max_n],
-/// where X = x/p and all X/q are >= p^2. Gourdon's inversion
-/// equality turns the sums of pi(X/(p*q)) and pi(sqrt(X/q)) into sums
-/// over the reflected primes r, avoiding two pi lookups per prime q.
+/// Sum E2(X/n) over the primes n in (min_n, max_n], where X = x/p
+/// and all X/n are >= p^2. Gourdon's inversion equality
+/// turns the sums of pi(X/(p*n)) and pi(sqrt(X/n)) into sums over
+/// the reflected primes r with p*n*r <= X and q with n*q^2 <= X,
+/// avoiding two pi lookups per prime n.
 /// Use INVERT = false for the small third primes of triples.
 ///
 template <bool INVERT = true, typename T, typename Primes>
@@ -152,24 +153,24 @@ T sum_phi_minus_mertens(T xp,
   T xpp = xp / p;
   int64_t min_r = fast_div64(xpp, max_n);
   int64_t max_r = fast_div64(xpp, min_n + 1);
-  int64_t min_r2 = isqrt(fast_div64(xp, max_n));
-  int64_t max_r2 = isqrt(fast_div64(xp, min_n + 1));
+  int64_t min_q = isqrt(fast_div64(xp, max_n));
+  int64_t max_q = isqrt(fast_div64(xp, min_n + 1));
 
   int64_t pi_min_r = pi[min_r];
   int64_t pi_max_r = pi[max_r];
-  int64_t pi_min_r2 = pi[min_r2];
-  int64_t pi_max_r2 = pi[max_r2];
+  int64_t pi_min_q = pi[min_q];
+  int64_t pi_max_q = pi[max_q];
 
   T sum = sum_pi(xp, pi_min_n + 1, pi_max_n, primes, pi) * 2;
   sum += sum_pi(xpp, pi_min_r + 1, pi_max_r, primes, pi);
   sum += T(pi_max_n) * pi_min_r - T(pi_min_n) * pi_max_r;
-  sum += T(pi_max_n) * pi_min_r2 - T(pi_min_n) * pi_max_r2;
+  sum += T(pi_max_n) * pi_min_q - T(pi_min_n) * pi_max_q;
   sum -= T(pi_max_n - pi_min_n) * (4 * b - 2);
 
-  for (int64_t j = pi_min_r2 + 1; j <= pi_max_r2; j++)
+  for (int64_t j = pi_min_q + 1; j <= pi_max_q; j++)
   {
-    int64_t r = primes[j];
-    sum += pi[fast_div64(xp, r * r)];
+    int64_t q = primes[j];
+    sum += pi[fast_div64(xp, q * q)];
   }
 
   return sum;
@@ -234,11 +235,11 @@ T triple_events(T xp,
   return sum;
 }
 
-/// Compute the special leaves x/(p*y) < m <= y of the prime
-/// p = primes[b] in the current segment [low, high[ using the
-/// hyperbola method, if sqrt(x/p) < y < p^4. Then max_m is lowered
-/// to x/(p*y) and the caller processes the remaining leaves using
-/// the factor table.
+/// Compute the hyperbola terms of the prime p = primes[b] with
+/// positions in [max(low, p^2), high[, if sqrt(x/p) < y < p^4.
+/// Then max_m is lowered to x/(p*y) and the caller processes the
+/// remaining leaves using the factor table. C1_hyperbola() in
+/// AC_default.hpp computes the terms at positions < p^2.
 ///
 /// Let X = floor(x/p), L = xpy = floor(X/y), H = sqrt_xp =
 /// floor(sqrt(X)) and Phi(t) = phi(t, b - 1). The leaves L < m <= y
@@ -252,30 +253,26 @@ T triple_events(T xp,
 /// Reflecting the three-factor part of E = Phi - M gives the last
 /// sum and changes the two boundary coefficients. This avoids
 /// evaluating a three-factor prefix for every cancelled prime.
-/// Only terms whose position (Phi argument) is in
-/// [max(low, p^2), high[ are computed here, the terms at positions
-/// < p^2 are computed by the C1 formula, see C1_hyperbola() in
-/// AC_default.hpp.
 /// Prime n and square-free triples with lpf(n) > p have a+c = 0.
 /// Other composites need a query with weight 1 or 2. Each list of
 /// events is processed in decreasing n, as count() requires
 /// increasing positions X/n. See doc/Hard-Special-Leaves-Hyperbola.md.
 ///
 template <typename T, typename Primes>
-ALWAYS_INLINE T hyperbola_sum(T xp,
-                              int64_t p,
-                              int64_t b,
-                              int64_t y,
-                              int64_t low,
-                              int64_t high,
-                              int64_t phi,
-                              int64_t coefficient,
-                              const Primes& primes,
-                              const PiTable& pi,
-                              Sieve& sieve,
-                              Vector<SemiprimeEvent>& events,
-                              SemiprimeEventSorter& sorter,
-                              int64_t& max_m)
+ALWAYS_INLINE T D_hyperbola(T xp,
+                            int64_t p,
+                            int64_t b,
+                            int64_t y,
+                            int64_t low,
+                            int64_t high,
+                            int64_t phi,
+                            int64_t coefficient,
+                            const Primes& primes,
+                            const PiTable& pi,
+                            Sieve& sieve,
+                            Vector<SemiprimeEvent>& events,
+                            SemiprimeEventSorter& sorter,
+                            int64_t& max_m)
 {
   int64_t sqrt_xp = isqrt(xp);
 
@@ -377,21 +374,21 @@ ALWAYS_INLINE T hyperbola_sum(T xp,
 
     for (const SemiprimeEvent& event : events)
     {
-      int64_t xpn = fast_div64(xp, event.n);
-      int64_t phi_xpn = phi + sieve.count(xpn - low);
-      sum -= event.weight * phi_xpn;
+      t = fast_div64(xp, event.n);
+      int64_t phi_t = phi + sieve.count(t - low);
+      sum -= event.weight * phi_t;
 
-      // Compute phi_minus_mertens(xpn) by incrementally updating
-      // pi(xpn/p) and pi(sqrt(xpn)) instead of computing them from
+      // Compute phi_minus_mertens(t) by incrementally updating
+      // pi(t/p) and pi(sqrt(t)) instead of computing them from
       // scratch. Summed over all segments, the loops iterate at
-      // most pi(y/p) + pi(sqrt(y)) times for the prime p, and over
-      // all primes this is amortized O(1) per event. Hence the
-      // runtime complexity is unchanged, but most of the time they
-      // don't iterate at all, which saves operations.
+      // most pi(y/p) + pi(sqrt(y)) times for the prime p, and
+      // over all primes this is amortized O(1) per event. Hence
+      // the runtime complexity is unchanged, but most of the
+      // time they don't iterate at all, which saves operations.
 
       NO_UNROLL_LOOP
       NO_VECTORIZE_LOOP
-      while (xpn >= next_tp)
+      while (t >= next_tp)
       {
         pi_tp++;
         next_tp = primes[pi_tp + 1] * p;
@@ -399,15 +396,15 @@ ALWAYS_INLINE T hyperbola_sum(T xp,
 
       NO_UNROLL_LOOP
       NO_VECTORIZE_LOOP
-      while (xpn >= next_sqrt)
+      while (t >= next_sqrt)
       {
         pi_sqrt++;
         r = primes[pi_sqrt + 1];
         next_sqrt = r * r;
       }
 
-      // phi_minus_mertens(xpn), its -4b + 2 term is added below
-      sum += 2 * pi[xpn] + pi_tp + pi_sqrt;
+      // phi_minus_mertens(t), its -4b + 2 term is added below
+      sum += 2 * pi[t] + pi_tp + pi_sqrt;
     }
 
     sum -= events.size() * T(4 * b - 2);
@@ -438,63 +435,63 @@ Vector<int64_t> generate_hyperbola_coefficients(int64_t y,
   return ::generate_hyperbola_coefficients(y, k, min_prime, primes, pi);
 }
 
-uint64_t hyperbola_sum(uint64_t xp,
-                       int64_t p,
-                       int64_t b,
-                       int64_t y,
-                       int64_t low,
-                       int64_t high,
-                       int64_t phi,
-                       int64_t coefficient,
-                       const Vector<uint32_t>& primes,
-                       const PiTable& pi,
-                       Sieve& sieve,
-                       Vector<SemiprimeEvent>& events,
-                       SemiprimeEventSorter& sorter,
-                       int64_t& max_m)
+uint64_t D_hyperbola(uint64_t xp,
+                     int64_t p,
+                     int64_t b,
+                     int64_t y,
+                     int64_t low,
+                     int64_t high,
+                     int64_t phi,
+                     int64_t coefficient,
+                     const Vector<uint32_t>& primes,
+                     const PiTable& pi,
+                     Sieve& sieve,
+                     Vector<SemiprimeEvent>& events,
+                     SemiprimeEventSorter& sorter,
+                     int64_t& max_m)
 {
-  return ::hyperbola_sum(xp, p, b, y, low, high, phi, coefficient,
-                         primes, pi, sieve, events, sorter, max_m);
+  return ::D_hyperbola(xp, p, b, y, low, high, phi, coefficient,
+                       primes, pi, sieve, events, sorter, max_m);
 }
 
 #if defined(HAVE_INT128_T)
 
-uint128_t hyperbola_sum(uint128_t xp,
-                        int64_t p,
-                        int64_t b,
-                        int64_t y,
-                        int64_t low,
-                        int64_t high,
-                        int64_t phi,
-                        int64_t coefficient,
-                        const Vector<uint32_t>& primes,
-                        const PiTable& pi,
-                        Sieve& sieve,
-                        Vector<SemiprimeEvent>& events,
-                        SemiprimeEventSorter& sorter,
-                        int64_t& max_m)
+uint128_t D_hyperbola(uint128_t xp,
+                      int64_t p,
+                      int64_t b,
+                      int64_t y,
+                      int64_t low,
+                      int64_t high,
+                      int64_t phi,
+                      int64_t coefficient,
+                      const Vector<uint32_t>& primes,
+                      const PiTable& pi,
+                      Sieve& sieve,
+                      Vector<SemiprimeEvent>& events,
+                      SemiprimeEventSorter& sorter,
+                      int64_t& max_m)
 {
-  return ::hyperbola_sum(xp, p, b, y, low, high, phi, coefficient,
-                         primes, pi, sieve, events, sorter, max_m);
+  return ::D_hyperbola(xp, p, b, y, low, high, phi, coefficient,
+                       primes, pi, sieve, events, sorter, max_m);
 }
 
-uint128_t hyperbola_sum(uint128_t xp,
-                        int64_t p,
-                        int64_t b,
-                        int64_t y,
-                        int64_t low,
-                        int64_t high,
-                        int64_t phi,
-                        int64_t coefficient,
-                        const Vector<int64_t>& primes,
-                        const PiTable& pi,
-                        Sieve& sieve,
-                        Vector<SemiprimeEvent>& events,
-                        SemiprimeEventSorter& sorter,
-                        int64_t& max_m)
+uint128_t D_hyperbola(uint128_t xp,
+                      int64_t p,
+                      int64_t b,
+                      int64_t y,
+                      int64_t low,
+                      int64_t high,
+                      int64_t phi,
+                      int64_t coefficient,
+                      const Vector<int64_t>& primes,
+                      const PiTable& pi,
+                      Sieve& sieve,
+                      Vector<SemiprimeEvent>& events,
+                      SemiprimeEventSorter& sorter,
+                      int64_t& max_m)
 {
-  return ::hyperbola_sum(xp, p, b, y, low, high, phi, coefficient,
-                         primes, pi, sieve, events, sorter, max_m);
+  return ::D_hyperbola(xp, p, b, y, low, high, phi, coefficient,
+                       primes, pi, sieve, events, sorter, max_m);
 }
 
 #endif

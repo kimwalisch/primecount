@@ -1,8 +1,8 @@
 ///
 /// @file  pi_lmo_parallel.cpp
 /// @brief Parallel implementation of the Lagarias-Miller-Odlyzko
-///        prime counting algorithm using OpenMP. This implementation
-///        uses load balancing to ensure all threads are kept busy
+///        prime counting algorithm. This implementation uses
+///        load balancing to ensure all threads are kept busy
 ///        till the very end. This implementation also does not use a
 ///        special tree data structure (a.k.a. Fenwick tree) for
 ///        counting the number of unsieved elements but instead counts
@@ -32,6 +32,7 @@
 #include <LoadBalancerS2.hpp>
 #include <min.hpp>
 #include <imath.hpp>
+#include <threadpool/parallel.hpp>
 #include <PhiTiny.hpp>
 #include <PiTable.hpp>
 #include <print.hpp>
@@ -189,24 +190,28 @@ int64_t S2(int64_t x,
   // These load balancing settings work well on my
   // dual-socket AMD EPYC 7642 server with 192 CPU cores.
   int64_t thread_threshold = 1 << 20;
-  int max_threads = (int) std::pow(xy, 1 / 3.7);
+  int max_threads = (int) (std::sqrt(xy) / 300);
   threads = std::min(threads, max_threads);
   threads = ideal_num_threads(xy, threads, thread_threshold);
 
-  // Used for printing the status: position of the first
-  // special leaves, x / (p * m) > x / y^2 for p < m <= y.
-  double leaves_low = double(x) / (double(y) * y);
+  // Position where the work of the special leaves
+  // becomes significant, i.e. roughly 0.1% to a few
+  // percent of the special leaves are below it.
+  // Used by the thread load balancer and the status.
+  // 1.3352 * x / y^2, since x / (p * m) > x / y^2 for p < m <= y.
+  double leaves_start = 1.3352 * double(x) / (double(y) * y);
 
   // The sieving work relative to the special leaves
   // decreases quickly if alpha is increased.
   double alpha = get_alpha(x, y);
   double default_alpha = get_alpha_lmo(x);
-  double sieve_factor = std::pow(default_alpha / alpha, 2.7);
-  INDETERMINATE LoadBalancerS2 loadBalancer(x, y, xy, leaves_low, sieve_factor, threads, is_print);
-  int64_t sum = 0;
+  double sieve_work = 0.47309 * std::pow(default_alpha / alpha, 2.5849);
+  WorkModelS2 model(leaves_start, sieve_work, 1.1764, 0.36355, 0.030408);
+  INDETERMINATE LoadBalancerS2 loadBalancer(x, y, xy, model, threads, is_print);
 
-  #pragma omp parallel num_threads(threads) reduction(+: sum)
+  int64_t sum = parallel_sum<int64_t>(threads, [&, x, y, xy, k]()
   {
+    int64_t sum = 0;
     ThreadData thread;
 
     while (loadBalancer.get_work(thread))
@@ -216,7 +221,9 @@ int64_t S2(int64_t x,
       thread.stop_time = get_time();
       sum += thread.sum;
     }
-  }
+
+    return sum;
+  });
 
   if (is_print)
     print("S2", sum, time);

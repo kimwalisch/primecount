@@ -274,37 +274,19 @@ void print_gourdon_vars(maxint_t x, int64_t y, int64_t k, int threads)
   }
 }
 
-void print_nth_prime_sieve(uint64_t n,
-                           bool sieve_forward,
-                           uint64_t dist_approx,
-                           uint64_t thread_dist,
-                           int threads)
+void print_helfgott_prime_sieve(uint64_t n,
+                                bool sieve_forward,
+                                uint64_t dist_approx,
+                                uint64_t segment_size,
+                                uint64_t segments,
+                                int threads)
 {
   std::cout << "n = " << n << std::endl;
   std::cout << "sieve_forward = " << (sieve_forward ? "true" : "false") << std::endl;
   std::cout << "dist_approx = " << dist_approx << std::endl;
-  if (threads > 1) std::cout << "thread_dist = " << thread_dist << std::endl;
-  std::cout << "threads = " << threads << std::endl;
+  std::cout << "segment_size = " << segment_size << std::endl;
+  std::cout << "segments = " << segments << std::endl;
+  print_threads(threads);
 }
-
-#if defined(_OPENMP) && \
-    _OPENMP >= 201307
-
-void print_nth_prime_sieve(uint64_t n,
-                           bool sieve_forward,
-                           uint64_t dist_approx,
-                           uint64_t thread_dist,
-                           int main_threads,
-                           int threads_per_segment)
-{
-  std::cout << "n = " << n << std::endl;
-  std::cout << "sieve_forward = " << (sieve_forward ? "true" : "false") << std::endl;
-  std::cout << "dist_approx = " << dist_approx << std::endl;
-  if (main_threads > 1) std::cout << "thread_dist = " << thread_dist << std::endl;
-  std::cout << "main_threads = " << main_threads << std::endl;
-  std::cout << "threads_per_segment = " << threads_per_segment << std::endl;
-}
-
-#endif
 
 } // namespace

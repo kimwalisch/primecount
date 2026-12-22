@@ -9,11 +9,10 @@ primes&nbsp;≤&nbsp;x (maximum 10<sup>31</sup>) using **highly optimized** impl
 [combinatorial prime counting algorithms](https://en.wikipedia.org/wiki/Prime-counting_function#Algorithms_for_evaluating_%CF%80(x)).
 
 primecount includes implementations of all important combinatorial prime counting algorithms
-known up to this date all of which have been parallelized using
-[OpenMP](https://en.wikipedia.org/wiki/OpenMP). primecount contains the first ever open
+known up to this date all of which have been parallelized using a thread per CPU core architecture
+together with a custom [thread pool](https://github.com/kimwalisch/primecount/blob/master/src/threadpool/ThreadPool.cpp). primecount contains the first ever open
 source implementations of the Deleglise-Rivat algorithm and Xavier Gourdon's algorithm (that works).
-primecount also features a [novel load balancer](https://github.com/kimwalisch/primecount/blob/master/src/LoadBalancerS2.cpp)
-that is shared amongst all implementations and that scales up to hundreds of CPU cores. primecount
+primecount also features novel lock-free load balancers that dynamically distribute the work among the threads, which allows primecount to scale up to hundreds of CPU cores. primecount
 has already been used to compute several prime counting function [world records](doc/Records.md)!
 
 ## Installation
@@ -57,7 +56,7 @@ For doing development with libprimecount you may need to install
 
 You need to have installed a C++ compiler and CMake. Ideally
 primecount should be compiled using GCC or Clang as these compilers
-support both OpenMP (multi-threading library) and 128-bit integers.
+support 128-bit integers.
 
 ```sh
 cmake .
@@ -180,10 +179,10 @@ Advanced options for Xavier Gourdon's algorithm:
     <td>10<sup>12</sup></td>
     <td>37,607,912,018</td>
     <td>0.01s</td>
-    <td>0.01s</td>
-    <td>0.01s</td>
-    <td>0.01s</td>
-    <td>0.01s</td>
+    <td>0.00s</td>
+    <td>0.00s</td>
+    <td>0.00s</td>
+    <td>0.00s</td>
   </tr>
   <tr align="right">
     <td>10<sup>13</sup></td>
@@ -191,8 +190,8 @@ Advanced options for Xavier Gourdon's algorithm:
     <td>0.02s</td>
     <td>0.01s</td>
     <td>0.01s</td>
-    <td>0.01s</td>
-    <td>0.01s</td>
+    <td>0.00s</td>
+    <td>0.00s</td>
   </tr>
   <tr align="right">
     <td>10<sup>14</sup></td>
@@ -200,44 +199,44 @@ Advanced options for Xavier Gourdon's algorithm:
     <td>0.06s</td>
     <td>0.03s</td>
     <td>0.02s</td>
-    <td>0.02s</td>
+    <td>0.01s</td>
     <td>0.01s</td>
   </tr>
   <tr align="right">
     <td>10<sup>15</sup></td>
     <td>29,844,570,422,669</td>
-    <td>0.33s</td>
-    <td>0.14s</td>
-    <td>0.07s</td>
+    <td>0.37s</td>
+    <td>0.19s</td>
+    <td>0.06s</td>
     <td>0.05s</td>
-    <td>0.03s</td>
+    <td>0.02s</td>
   </tr>
   <tr align="right">
     <td>10<sup>16</sup></td>
     <td>279,238,341,033,925</td>
-    <td>2.24s</td>
-    <td>0.86s</td>
-    <td>0.28s</td>
-    <td>0.19s</td>
-    <td>0.07s</td>
+    <td>2.16s</td>
+    <td>0.76s</td>
+    <td>0.25s</td>
+    <td>0.17s</td>
+    <td>0.05s</td>
   </tr>
   <tr align="right">
     <td>10<sup>17</sup></td>
     <td>2,623,557,157,654,233</td>
-    <td>18.79s</td>
-    <td>6.73s</td>
-    <td>1.28s</td>
-    <td>0.78s</td>
-    <td>0.23s</td>
+    <td>17.61s</td>
+    <td>6.10s</td>
+    <td>1.13s</td>
+    <td>0.68s</td>
+    <td>0.18s</td>
   </tr>
   <tr align="right">
     <td>10<sup>18</sup></td>
     <td>24,739,954,287,740,860</td>
-    <td>161.25s</td>
-    <td>60.02s</td>
-    <td>5.70s</td>
-    <td>3.19s</td>
-    <td>0.86s</td>
+    <td>149.36s</td>
+    <td>53.24s</td>
+    <td>5.38s</td>
+    <td>2.86s</td>
+    <td>0.68s</td>
   </tr>
   <tr align="right">
     <td>10<sup>19</sup></td>
@@ -245,8 +244,8 @@ Advanced options for Xavier Gourdon's algorithm:
     <td>NaN</td>
     <td>NaN</td>
     <td>NaN</td>
-    <td>16.61s</td>
-    <td>3.12s</td>
+    <td>14.71s</td>
+    <td>2.68s</td>
   </tr>
   <tr align="right">
     <td>10<sup>20</sup></td>
@@ -254,8 +253,8 @@ Advanced options for Xavier Gourdon's algorithm:
     <td>NaN</td>
     <td>NaN</td>
     <td>NaN</td>
-    <td>82.71s</td>
-    <td>12.08s</td>
+    <td>72.40s</td>
+    <td>10.16s</td>
   </tr>
   <tr align="right">
     <td>10<sup>21</sup></td>
@@ -263,8 +262,8 @@ Advanced options for Xavier Gourdon's algorithm:
     <td>NaN</td>
     <td>NaN</td>
     <td>NaN</td>
-    <td>375.09s</td>
-    <td>48.86s</td>
+    <td>334.37s</td>
+    <td>39.61s</td>
   </tr>
   <tr align="right">
     <td>10<sup>22</sup></td>
@@ -272,8 +271,8 @@ Advanced options for Xavier Gourdon's algorithm:
     <td>NaN</td>
     <td>NaN</td>
     <td>NaN</td>
-    <td>1,629.73s</td>
-    <td>194.82s</td>
+    <td>1,469.48s</td>
+    <td>156.94s</td>
   </tr>
 </table>
 
@@ -344,14 +343,14 @@ and its partial sieve function implementation is described in
 
 The most efficient known method for calculating the nth prime is a combination
 of the prime counting function and a prime sieve. The idea is to closely
-approximate the nth prime e.g. using the inverse logarithmic integral
-$\mathrm{Li}^{-1}(n)$ or the inverse Riemann R function $\mathrm{R}^{-1}(n)$
-and then count the primes up to this guess using the prime counting function.
-Once this is done one starts sieving (e.g. using the segmented sieve of
-Eratosthenes) from there on until one finds the actual nth prime. The author
-has implemented ```primecount::nth_prime(n)``` this way
-(option: ```--nth-prime```), it finds the nth prime in $O(x^{\frac{2}{3}}/\log^2{x})$
-operations using $O(\sqrt[3]{x}\ \log^3{x})$ space.
+approximate the nth prime using e.g. the inverse Riemann R function
+$\mathrm{R}^{-1}(n)$ and then count the primes up to this guess using the
+prime counting function. Once this is done, one starts sieving (using a
+specialized prime sieving algorithm with little memory usage) from there
+on until one finds the actual nth prime. The author has implemented
+```primecount::nth_prime(n)``` this way (CLI option: ```--nth-prime```); it
+finds the nth prime in $O(x^{\frac{2}{3}}/\log^2{x})$ operations using
+$O(\sqrt[3]{x}\ \log^3{x})$ space.
 
 ## C API
 

@@ -8,12 +8,13 @@
 /// file in the top level directory.
 ///
 
-#include "nth_prime_sieve.hpp"
-#include "PiTable.hpp"
+#include "helfgott_prime_sieve.hpp"
 
 #include <primecount.hpp>
 #include <primecount-internal.hpp>
+#include <imath.hpp>
 #include <macros.hpp>
+#include <PiTable.hpp>
 #include <print.hpp>
 #include <Vector.hpp>
 
@@ -92,7 +93,7 @@ T nth_prime_approx(T n)
 namespace primecount {
 
 /// Find the nth prime using the prime counting function
-/// and the segmented sieve of Eratosthenes.
+/// and Helfgott's improved sieve of Eratosthenes.
 /// Run time: O(x^(2/3) / (log x)^2)
 /// Memory usage: O(x^(1/3) * (log x)^3)
 ///
@@ -128,15 +129,13 @@ int64_t nth_prime_64(int64_t n,
   // will dominate the runtime of our nth prime algorithm.
   int64_t count_approx = pi(prime_approx, threads, alpha);
 
-  // Here we are very close to the nth prime < sqrt(nth_prime),
-  // we use a prime sieve to find the actual nth prime.
-  return nth_prime_sieve(n, prime_approx, count_approx, threads);
+  return helfgott_prime_sieve(n, prime_approx, count_approx, threads);
 }
 
 #if defined(HAVE_INT128_T)
 
 /// Find the nth prime using the prime counting function
-/// and the segmented sieve of Eratosthenes.
+/// and Helfgott's improved sieve of Eratosthenes.
 /// Run time: O(x^(2/3) / (log x)^2)
 /// Memory usage: O(x^(1/3) * (log x)^3)
 ///
@@ -146,6 +145,8 @@ int128_t nth_prime_128(int128_t n,
 {
   if_unlikely(n < 1)
     throw primecount_error("nth_prime(n): n must be >= 1");
+  if_unlikely(n > ipow<29>(int128_t(10)))
+    throw primecount_error("nth_prime(n): n must be <= 10^29");
 
   // For tiny n <= 169
   if (n < (int64_t) primes.size())
@@ -170,9 +171,7 @@ int128_t nth_prime_128(int128_t n,
   // will dominate the runtime of our nth prime algorithm.
   int128_t count_approx = pi(prime_approx, threads, alpha);
 
-  // Here we are very close to the nth prime < sqrt(nth_prime),
-  // we use a prime sieve to find the actual nth prime.
-  return nth_prime_sieve(n, prime_approx, count_approx, threads);
+  return helfgott_prime_sieve(n, prime_approx, count_approx, threads);
 }
 
 #endif

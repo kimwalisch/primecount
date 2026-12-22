@@ -10,7 +10,7 @@
 # 3) Install MSYS2 x64 (or arm64 if available)
 # 4) Open C:/msys64/clangarm64.exe
 # 5) pacman -Syu (exit then run it again)
-# 6) pacman -S mingw-w64-clang-aarch64-clang mingw-w64-clang-aarch64-llvm-openmp make git zip unzip
+# 6) pacman -S mingw-w64-clang-aarch64-clang make git zip unzip
 # 7) git clone https://github.com/kimwalisch/primecount.git
 # 8) scripts/build_mingw64_arm64.sh
 
@@ -52,22 +52,23 @@ cd ..
 mkdir build_primecount
 cd build_primecount
 clang++ -c -I../../include -I../../src -I../../lib/primesieve/include \
-  -O3 -flto -fopenmp -static -Wall -Wextra -pedantic \
-  -DENABLE_FASTDIVIDER -DENABLE_MULTIARCH_ARM_SVE -DINIT_LLVM_OPENMP -DHAVE_GETENV_S -DHAVE_PUTENV_S -DNDEBUG -D_WIN32_WINNT=0x0A00 \
-  ../../src/*.cpp ../../src/sieve/*.cpp ../../src/lmo/*.cpp ../../src/deleglise-rivat/*.cpp \
-  ../../src/gourdon/*.cpp ../../src/arch/arm/sve.cpp ../../src/app/*.cpp
+  -O3 -flto -static -Wall -Wextra -pedantic \
+  -DENABLE_FASTDIVIDER -DENABLE_MULTIARCH_ARM_SVE -DNDEBUG -D_WIN32_WINNT=0x0A00 \
+  ../../src/*.cpp ../../src/sieve/*.cpp ../../src/threadpool/*.cpp ../../src/nth_prime/*.cpp \
+  ../../src/lmo/*.cpp ../../src/deleglise-rivat/*.cpp ../../src/gourdon/*.cpp \
+  ../../src/arch/arm/sve.cpp ../../src/app/*.cpp
 
 cd ..
-clang++ -O3 -flto -fopenmp -static -Wall -Wextra -pedantic -DENABLE_MULTIARCH_ARM_SVE -DNDEBUG -D_WIN32_WINNT=0x0A00 \
-  build_primesieve/*.o build_primecount/*.o -o primecount -lPsapi
+clang++ -O3 -flto -static -Wall -Wextra -pedantic -DENABLE_MULTIARCH_ARM_SVE -DNDEBUG -D_WIN32_WINNT=0x0A00 \
+  build_primesieve/*.o build_primecount/*.o -o primecount -lPsapi -lsynchronization
 
 strip primecount.exe
 git checkout ..
 
 # Create a release zip archive
-wget https://github.com/kimwalisch/primecount/releases/download/v8.0/primecount-8.0-win-arm64.zip
-unzip primecount-8.0-win-arm64.zip -d primecount-$VERSION-win-arm64-tmp
-rm primecount-8.0-win-arm64.zip
+wget https://github.com/kimwalisch/primecount/releases/download/v9.0/primecount-9.0-win-arm64.zip
+unzip primecount-9.0-win-arm64.zip -d primecount-$VERSION-win-arm64-tmp
+rm primecount-9.0-win-arm64.zip
 
 echo ""
 echo ""

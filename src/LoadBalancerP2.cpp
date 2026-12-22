@@ -30,7 +30,6 @@ LoadBalancerP2::LoadBalancerP2(maxint_t x,
                                int threads,
                                bool is_print) :
   sieve_limit_(sieve_limit),
-  precision_(get_status_precision(x)),
   is_print_(is_print)
 {
   int64_t low = isqrt(x);
@@ -40,14 +39,15 @@ LoadBalancerP2::LoadBalancerP2(maxint_t x,
 
   // These load balancing settings work well on my
   // dual-socket AMD EPYC 7642 server with 192 CPU cores.
-  min_thread_dist_ = 1 << 23;
-  double max_threads = std::pow(sieve_limit_, 1 / 3.7);
+  min_thread_dist_ = 1 << 21;
+  double max_threads = std::sqrt(sieve_limit_) / 350;
   threads = min(threads, (int) max_threads);
   threads_ = ideal_num_threads(dist, threads, min_thread_dist_);
+  precision_ = get_status_precision(x, threads_);
 
   // Using more chunks per thread improves load
   // balancing but also adds some overhead.
-  int64_t chunks_per_thread = 8;
+  int64_t chunks_per_thread = 4;
   thread_dist_ = dist / (threads_ * chunks_per_thread);
   thread_dist_ = max(min_thread_dist_, thread_dist_);
 }
@@ -64,6 +64,9 @@ int LoadBalancerP2::get_threads() const
 ///
 bool LoadBalancerP2::get_work(int64_t& low, int64_t& high)
 {
+  if (is_print_)
+    print_P2_status(high);
+
   low = low_.load(std::memory_order_relaxed);
 
   if (low >= sieve_limit_)
@@ -108,16 +111,10 @@ bool LoadBalancerP2::get_work(int64_t& low, int64_t& high)
   high = low + thread_dist;
   high = min(high, sieve_limit_);
 
-  // The lockfree critical section above should complete
-  // as fast as possible. Hence, printing should be done
-  // afterwards since it may incur a system call.
-  if (is_print_)
-    print_P2_status(low);
-
   return low < sieve_limit_;
 }
 
-void LoadBalancerP2::print_P2_status(int64_t low)
+void LoadBalancerP2::print_P2_status(int64_t high)
 {
   double time = get_time();
 
@@ -144,7 +141,7 @@ void LoadBalancerP2::print_P2_status(int64_t low)
 
     // The next thread can print again in 0.1 seconds
     next_print_time_.store(time + 0.1, std::memory_order_relaxed);
-    double percent = get_percent(low, sieve_limit_);
+    double percent = get_percent(high, sieve_limit_);
 
     if (percent > percent_)
     {
