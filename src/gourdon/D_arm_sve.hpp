@@ -193,8 +193,8 @@ T D_thread_arm_sve(T x,
 
       if (low < y)
         sum += D_hyperbola(xp, prime, b, y, low, high, phi[b],
-                           mertens_y[b], primes, pi, sieve,
-                           events, sorter, max_m);
+                           mertens_y[b], primes, pi, factor_table,
+                           sieve, events, sorter, max_m);
 
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
