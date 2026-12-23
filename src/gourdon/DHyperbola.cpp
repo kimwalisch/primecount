@@ -15,6 +15,7 @@
 #include "DHyperbola.hpp"
 #include "SemiprimeEventSorter.hpp"
 
+#include <BaseFactorTable.hpp>
 #include <fast_div.hpp>
 #include <int128_t.hpp>
 #include <isqrt.hpp>
@@ -116,6 +117,93 @@ T sum_phi_minus_mertens(T xp,
   return sum;
 }
 
+/// Append the events n = q*r in (min_n, max_n] with p <= q <= r
+/// in decreasing order, where p = primes[b] and n < p^3.
+/// For short intervals it is often faster to scan the factor
+/// table than to iterate over all primes p <= q <= sqrt(max_n),
+/// most of which may have no matching prime r.
+///
+/// The square free n with lpf(n) >= p and mu(n) = 1 have
+/// factor[n] = 2 * pi(lpf(n)) >= 2b. As n < p^3 these are
+/// products q*r with q < r. The prime squares q*q have
+/// factor[n] = 0, hence we insert them separately during
+/// the scan to preserve decreasing order and avoid sorting.
+///
+template <typename Primes, typename Factor>
+void scan_events(int64_t b,
+                 int64_t min_n,
+                 int64_t max_n,
+                 const Primes& primes,
+                 const PiTable& pi,
+                 const Factor* factor_table,
+                 Vector<SemiprimeEvent>& events)
+{
+  constexpr int64_t batch_size = 256;
+  INDETERMINATE Array<int64_t, batch_size> indexes;
+  int64_t i = BaseFactorTable::to_index(max_n);
+  int64_t min_j = max(b, pi[isqrt(min_n)] + 1);
+  int64_t min_factor = b * 2;
+
+  for (int64_t j = pi[isqrt(max_n)]; j >= min_j; j--)
+  {
+    int64_t q = primes[j];
+    int64_t stop = BaseFactorTable::to_index(q * q);
+
+    // Scan the factor table entries > stop in decreasing order.
+    // Filter indexes in batches to avoid branch mispredictions.
+    while (i > stop)
+    {
+      std::size_t count = 0;
+      int64_t end = max(stop, i - batch_size);
+
+      for (; i > end; i--)
+      {
+        indexes[count] = i;
+        int64_t factor = factor_table[i];
+        count += (factor >= min_factor) & ((factor & 1) == 0);
+      }
+
+      for (std::size_t j = 0; j < count; j++)
+      {
+        int64_t index = indexes[j];
+        int64_t factor = factor_table[index];
+        int64_t n = BaseFactorTable::to_number(index);
+        int64_t weight = (factor != min_factor) + 1;
+        events.push_back(SemiprimeEvent{n, weight});
+      }
+    }
+
+    // The scan skips prime squares (factor = 0). Append q*q
+    // here to keep the events in decreasing order.
+    events.push_back(SemiprimeEvent{q * q, 1});
+  }
+
+  int64_t stop = BaseFactorTable::to_index(min_n);
+
+  // Scan remaining factor table entries
+  while (i > stop)
+  {
+    std::size_t count = 0;
+    int64_t end = max(stop, i - batch_size);
+
+    for (; i > end; i--)
+    {
+      indexes[count] = i;
+      int64_t factor = factor_table[i];
+      count += (factor >= min_factor) & ((factor & 1) == 0);
+    }
+
+    for (std::size_t j = 0; j < count; j++)
+    {
+      int64_t index = indexes[j];
+      int64_t factor = factor_table[index];
+      int64_t n = BaseFactorTable::to_number(index);
+      int64_t weight = (factor != min_factor) + 1;
+      events.push_back(SemiprimeEvent{n, weight});
+    }
+  }
+}
+
 /// Compute the hyperbola terms of the prime p = primes[b] with
 /// positions in [max(low, p^2), high[, if sqrt(x/p) < y < p^3.
 /// Then max_m is lowered to x/(p*y) and the caller processes the
@@ -135,7 +223,7 @@ T sum_phi_minus_mertens(T xp,
 /// in decreasing n, i.e. increasing positions X/n, as required by
 /// sieve.count() and the incremental E_p computation.
 ///
-template <typename T, typename Primes>
+template <typename T, typename Primes, typename Factor>
 ALWAYS_INLINE T D_hyperbola(T xp,
                             int64_t p,
                             int64_t b,
@@ -146,6 +234,7 @@ ALWAYS_INLINE T D_hyperbola(T xp,
                             int64_t mertens_y,
                             const Primes& primes,
                             const PiTable& pi,
+                            const Factor* factor_table,
                             Sieve& sieve,
                             Vector<SemiprimeEvent>& events,
                             SemiprimeEventSorter& sorter,
@@ -182,27 +271,46 @@ ALWAYS_INLINE T D_hyperbola(T xp,
   if (min_n < max_n)
   {
     sum += sum_phi_minus_mertens(xp, p, b, min_n, max_n, primes, pi);
+
+    if (max_n < square)
+      return sum;
+
     int64_t max_i = pi[isqrt(max_n)];
+    int64_t entries = BaseFactorTable::to_index(max_n) - BaseFactorTable::to_index(min_n);
     events.clear();
 
-    for (int64_t i = b; i <= max_i; i++)
-    {
-      int64_t q = primes[i];
-      int64_t min_j = max(i, pi[min_n / q] + 1);
-      int64_t max_j = pi[max_n / q];
+    // Empirically: 8 <= threshold <= 32
+    double threshold = max_i * 32.0 / (max_i + b * 3);
 
-      for (int64_t j = max_j; j >= min_j; j--)
+    // For short intervals scanning the factor table is more
+    // effiicent than the loop below. It also avoids sorting.
+    if (entries < (max_i - b + 1) * threshold)
+      scan_events(b, min_n, max_n, primes, pi, factor_table, events);
+    else
+    {
+      // For long intervals generating the products q*r is more
+      // efficient than scanning the factor table. For each
+      // prime p <= q <= sqrt(max_n), the PiTable gives the
+      // indexes of the primes r >= q with min_n < q*r <= max_n.
+      for (int64_t i = b; i <= max_i; i++)
       {
-        int64_t n = q * primes[j];
-        int64_t weight = (i != b && i != j) + 1;
-        events.push_back(SemiprimeEvent{n, weight});
+        int64_t q = primes[i];
+        int64_t min_j = max(i, pi[min_n / q] + 1);
+        int64_t max_j = pi[max_n / q];
+
+        for (int64_t j = max_j; j >= min_j; j--)
+        {
+          int64_t n = q * primes[j];
+          int64_t weight = (i != b && i != j) + 1;
+          events.push_back(SemiprimeEvent{n, weight});
+        }
       }
+
+      sorter.sort(events, min_n, max_n);
     }
 
     if (events.empty())
       return sum;
-
-    sorter.sort(events, min_n, max_n);
 
     // The positions t = X/n increase, hence the
     // indexes pi(t/p) and pi(sqrt(t)) never decrease.
@@ -268,13 +376,14 @@ uint64_t D_hyperbola(uint64_t xp,
                      int64_t mertens_y,
                      const Vector<uint32_t>& primes,
                      const PiTable& pi,
+                     const uint16_t* factor_table,
                      Sieve& sieve,
                      Vector<SemiprimeEvent>& events,
                      SemiprimeEventSorter& sorter,
                      int64_t& max_m)
 {
-  return ::D_hyperbola(xp, p, b, y, low, high, phi, mertens_y,
-                       primes, pi, sieve, events, sorter, max_m);
+  return ::D_hyperbola(xp, p, b, y, low, high, phi, mertens_y, primes,
+                       pi, factor_table, sieve, events, sorter, max_m);
 }
 
 #if defined(HAVE_INT128_T)
@@ -289,13 +398,14 @@ uint128_t D_hyperbola(uint128_t xp,
                       int64_t mertens_y,
                       const Vector<uint32_t>& primes,
                       const PiTable& pi,
+                      const uint16_t* factor_table,
                       Sieve& sieve,
                       Vector<SemiprimeEvent>& events,
                       SemiprimeEventSorter& sorter,
                       int64_t& max_m)
 {
-  return ::D_hyperbola(xp, p, b, y, low, high, phi, mertens_y,
-                       primes, pi, sieve, events, sorter, max_m);
+  return ::D_hyperbola(xp, p, b, y, low, high, phi, mertens_y, primes,
+                       pi, factor_table, sieve, events, sorter, max_m);
 }
 
 uint128_t D_hyperbola(uint128_t xp,
@@ -308,13 +418,34 @@ uint128_t D_hyperbola(uint128_t xp,
                       int64_t mertens_y,
                       const Vector<int64_t>& primes,
                       const PiTable& pi,
+                      const uint16_t* factor_table,
                       Sieve& sieve,
                       Vector<SemiprimeEvent>& events,
                       SemiprimeEventSorter& sorter,
                       int64_t& max_m)
 {
-  return ::D_hyperbola(xp, p, b, y, low, high, phi, mertens_y,
-                       primes, pi, sieve, events, sorter, max_m);
+  return ::D_hyperbola(xp, p, b, y, low, high, phi, mertens_y, primes,
+                       pi, factor_table, sieve, events, sorter, max_m);
+}
+
+uint128_t D_hyperbola(uint128_t xp,
+                      int64_t p,
+                      int64_t b,
+                      int64_t y,
+                      int64_t low,
+                      int64_t high,
+                      int64_t phi,
+                      int64_t mertens_y,
+                      const Vector<int64_t>& primes,
+                      const PiTable& pi,
+                      const uint32_t* factor_table,
+                      Sieve& sieve,
+                      Vector<SemiprimeEvent>& events,
+                      SemiprimeEventSorter& sorter,
+                      int64_t& max_m)
+{
+  return ::D_hyperbola(xp, p, b, y, low, high, phi, mertens_y, primes,
+                       pi, factor_table, sieve, events, sorter, max_m);
 }
 
 #endif

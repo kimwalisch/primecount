@@ -13,6 +13,7 @@
 
 #include <AC_default.hpp>
 #include <DHyperbola.hpp>
+#include <FactorTable.hpp>
 #include <generate_primes.hpp>
 #include <imath.hpp>
 #include <int128_t.hpp>
@@ -40,7 +41,7 @@ struct Input
 // If x/p^3 < y, the leaves x/(p*y) < m <= y also include easy
 // leaves, the inputs from 279840 on have sqrt(x/p) <= p^2. If
 // x/p^3 = y, they are all hard leaves and x/(p*y) = p^2.
-const Array<Input, 30> inputs = {{
+const Array<Input, 32> inputs = {{
   { 280370, 530, 23, false },
   { 280899, 530, 23, false },
   { 559681, 1058, 23, true },
@@ -61,6 +62,10 @@ const Array<Input, 30> inputs = {{
   { 707282, 941, 23, false },
   { 921599, 1200, 23, false },
   { 921600, 1200, 23, false },
+  // Exercise the factor table scan for p < q < r (weight 2)
+  { 16000000, 8000, 23, false },
+  // The segment [234960, 237600[ scans 542 entries in two batches
+  { 55206201600, 237600, 67, false },
   { 279840, 530, 23, true },
   { 250000, 600, 23, true },
   { 200000, 900, 23, true },
@@ -109,10 +114,11 @@ struct Reference
   }
 };
 
-template <typename T, typename Prime>
+template <typename T, typename Prime, typename Factor>
 void check_segments(const Input& input, int64_t size,
                     const Reference& reference, const Vector<int64_t>& expected,
-                    const Vector<Prime>& primes, const PiTable& pi)
+                    const Vector<Prime>& primes, const PiTable& pi,
+                    const Factor* factor_table)
 {
   int64_t p = input.prime;
   int64_t b = pi[p];
@@ -132,13 +138,14 @@ void check_segments(const Input& input, int64_t size,
     sieve.init_counter(low, high);
 
     T actual = D_hyperbola(T(input.xp), p, b, input.y, low, high, phi, mertens_y,
-                           primes, pi, sieve, events, sorter, max_m);
+                           primes, pi, factor_table, sieve, events, sorter, max_m);
     int64_t wanted = expected[high] - expected[low];
     if (actual != T(wanted) || max_m != xpy)
     {
       std::cerr << "Hyperbola segment differs: p=" << p << ", low=" << low
                 << ", high=" << high << ", integer bytes=" << sizeof(T)
-                << ", prime bytes=" << sizeof(Prime) << '\n';
+                << ", prime bytes=" << sizeof(Prime) << ", factor bytes="
+                << sizeof(Factor) << '\n';
       std::exit(1);
     }
   }
@@ -238,6 +245,7 @@ void check(const Input& input)
   PiTable pi(input.y, 1);
   auto primes32 = pi.get_primes<uint32_t>(input.y, 1);
   int64_t mertens_y = reference.mertens[input.y];
+  FactorTable<uint16_t> factor16(input.y, pi, primes32, 1);
   Vector<int64_t> mertens = generate_mertens_y(input.y, 8, primes32, pi);
   check(mertens[pi[p]] == mertens_y, "generate_mertens_y() differs");
 
@@ -245,14 +253,16 @@ void check(const Input& input)
     Vector<int64_t> primes64(primes32.size());
     for (std::size_t i = 0; i < primes32.size(); i++)
       primes64[i] = primes32[i];
+    FactorTable<uint32_t> factor32(input.y, pi, primes64, 1);
   #endif
 
-  for (int64_t size : { 240, 1680 })
+  for (int64_t size : { 240, 1680, 2640 })
   {
-    check_segments<uint64_t>(input, size, reference, expected, primes32, pi);
+    check_segments<uint64_t>(input, size, reference, expected, primes32, pi, factor16.data());
     #if defined(HAVE_INT128_T)
-      check_segments<uint128_t>(input, size, reference, expected, primes32, pi);
-      check_segments<uint128_t>(input, size, reference, expected, primes64, pi);
+      check_segments<uint128_t>(input, size, reference, expected, primes32, pi, factor16.data());
+      check_segments<uint128_t>(input, size, reference, expected, primes64, pi, factor16.data());
+      check_segments<uint128_t>(input, size, reference, expected, primes64, pi, factor32.data());
     #endif
   }
 
