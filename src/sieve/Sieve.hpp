@@ -58,6 +58,17 @@ public:
   void cross_off_count(uint64_t prime, uint64_t i);
   static uint64_t align_segment_size(uint64_t size);
 
+#if defined(ENABLE_ARM_NEON)
+  void allocate_prefix_counter(uint64_t low);
+  void init_prefix_sums(uint64_t stop);
+  uint64_t count_prefix(uint64_t stop) const;
+
+  bool use_prefix_count(uint64_t leaves, uint64_t stop) const
+  {
+    return stop / leaves >= prefix_min_dist_;
+  }
+#endif
+
   uint64_t get_total_count() const
   {
     return total_count_;
@@ -123,6 +134,7 @@ private:
     uint64_t sum = 0;
     uint64_t i = 0;
     Vector<uint32_t> counter;
+    Vector<uint32_t> prefix;
 
     uint32_t& operator[](std::size_t pos)
     {
@@ -140,6 +152,8 @@ private:
   uint64_t count_ = 0;
   uint64_t total_count_ = 0;
   uint64_t counter_size_ = 0;
+  uint64_t prefix_min_dist_ = 0;
+  bool prefix_sums_ = false;
   Vector<uint64_t> sieve_;
   Vector<PrimeState> primeState_;
   Counter counter_;

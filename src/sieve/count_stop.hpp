@@ -162,6 +162,34 @@ ALWAYS_INLINE uint64_t Sieve::count_arm_sve(uint64_t stop)
 
 #endif
 
+#if defined(ENABLE_ARM_NEON)
+
+ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
+{
+  uint64_t i = (stop / 30) >> counter_.log2_dist;
+  uint64_t words = (1ull << counter_.log2_dist) / 8;
+  uint64_t start_idx = i * words;
+  uint64_t stop_idx = stop / 240;
+  const uint64_t* sieve = &sieve_[start_idx];
+  uint64x2_t stop_vec = vdupq_n_u64(stop_idx - start_idx);
+  uint64x2_t idx = vcombine_u64(vcreate_u64(0), vcreate_u64(1));
+  uint64x2_t two = vdupq_n_u64(2);
+  uint16x8_t cnt16 = vdupq_n_u16(0);
+
+  for (uint64_t j = 0; j < words; j += 2)
+  {
+    uint64x2_t mask = vcltq_u64(idx, stop_vec);
+    uint64x2_t vec = vandq_u64(vld1q_u64(&sieve[j]), mask);
+    cnt16 = vpadalq_u8(cnt16, vcntq_u8(vreinterpretq_u8_u64(vec)));
+    idx = vaddq_u64(idx, two);
+  }
+
+  uint64_t stop_bits = sieve_[stop_idx] & unset_larger[stop % 240];
+  return counter_.prefix[i] + vaddlvq_u16(cnt16) + popcnt64(stop_bits);
+}
+
+#endif
+
 } // namespace
 
 #endif

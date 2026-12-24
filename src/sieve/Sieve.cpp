@@ -38,6 +38,7 @@
 #include "lookup_tables.hpp"
 #include "count_start_stop.hpp"
 
+#include <cpu_arch_macros.hpp>
 #include <imath.hpp>
 #include <int128_t.hpp>
 #include <macros.hpp>
@@ -101,7 +102,8 @@ void Sieve::allocate_counter(uint64_t low)
   // In my benchmarks setting the minimum amount of bytes to
   // bytes_count_instruction * 16 (or 32) performed best.
   uint64_t bytes = counter_.dist / 30;
-  bytes = max(bytes, bytes_count_instruction * 16);
+  uint64_t min_bytes = prefix_sums_ ? 64 : bytes_count_instruction * 16;
+  bytes = max(bytes, min_bytes);
   bytes = next_power_of_2(bytes);
 
   // Make sure the counter (32-bit) doesn't overflow.
@@ -116,6 +118,56 @@ void Sieve::allocate_counter(uint64_t low)
   counter_.dist = bytes * 30;
   counter_.log2_dist = ilog2(bytes);
 }
+
+#if defined(ENABLE_ARM_NEON)
+
+void Sieve::allocate_prefix_counter(uint64_t low)
+{
+  prefix_sums_ = true;
+  allocate_counter(low);
+  uint64_t counter_bytes = counter_size_ << counter_.log2_dist;
+  counter_.prefix.resize(counter_size_);
+  sieve_.reserve(counter_bytes / 8);
+
+  switch (counter_.log2_dist)
+  {
+    case 6: prefix_min_dist_ = 8 * 30; break;
+    case 7: prefix_min_dist_ = 16 * 30; break;
+    case 8: prefix_min_dist_ = 48 * 30; break;
+    case 9: prefix_min_dist_ = 2048 * 30; break;
+    default: prefix_min_dist_ = 1ull << 32;
+  }
+}
+
+void Sieve::init_prefix_sums(uint64_t stop)
+{
+  uint64_t last = (stop / 30) >> counter_.log2_dist;
+  last = min(last, counter_size_ - 1);
+  const uint32_t* counter = &counter_.counter[0];
+  uint32_t* prefix = &counter_.prefix[0];
+  uint32x4_t zero = vdupq_n_u32(0);
+  uint32x4_t sum = vdupq_n_u32(0);
+  uint64_t i = 0;
+
+  for (; i + 4 <= last + 1; i += 4)
+  {
+    uint32x4_t vec = vld1q_u32(&counter[i]);
+    uint32x4_t inc = vaddq_u32(vec, vextq_u32(zero, vec, 3));
+    inc = vaddq_u32(inc, vextq_u32(zero, inc, 2));
+    vst1q_u32(&prefix[i], vaddq_u32(vsubq_u32(inc, vec), sum));
+    sum = vaddq_u32(sum, vdupq_laneq_u32(inc, 3));
+  }
+
+  uint32_t total = vgetq_lane_u32(sum, 0);
+
+  for (; i <= last; i++)
+  {
+    prefix[i] = total;
+    total += counter[i];
+  }
+}
+
+#endif
 
 /// The segment size is sieve.size() * 240 as each sieve
 /// vector byte corresponds to 30 numbers, and the sieve
