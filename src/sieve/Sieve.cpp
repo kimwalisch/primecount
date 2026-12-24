@@ -108,14 +108,13 @@ void Sieve::allocate_counter(uint64_t low)
   sieve_.resize(words);
 }
 
-bool Sieve::init_prefix_sums(uint64_t leaves, uint64_t stop)
+CountMethod Sieve::init_prefix_sums(uint64_t leaves, uint64_t stop)
 {
   uint64_t leaf_dist = stop / leaves;
   uint64_t last = (stop / 30) >> counter_.log2_dist;
   uint32_t sum = 0;
-  is_block_prefix_ = counter_.log2_dist == 6 && leaves * 8 >= counter_size_;
 
-  if (is_block_prefix_)
+  if (counter_.log2_dist == 6 && leaves * 8 >= counter_size_)
   {
     for (uint64_t i = 0; i <= last; i++)
     {
@@ -123,11 +122,11 @@ bool Sieve::init_prefix_sums(uint64_t leaves, uint64_t stop)
       sum += counter_[i];
     }
 
-    return true;
+    return IS_COUNT_BLOCK;
   }
 
   if (leaf_dist * 16 < counter_.dist - 1920)
-    return false;
+    return IS_COUNT_DEFAULT;
 
   for (uint64_t i = 0; i <= last / 8; i++)
   {
@@ -137,7 +136,7 @@ bool Sieve::init_prefix_sums(uint64_t leaves, uint64_t stop)
            counter[4] + counter[5] + counter[6] + counter[7];
   }
 
-  return true;
+  return IS_COUNT_PREFIX;
 }
 
 /// The segment size is sieve.size() * 240 as each sieve

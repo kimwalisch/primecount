@@ -47,6 +47,13 @@
 
 namespace primecount {
 
+enum CountMethod
+{
+  IS_COUNT_DEFAULT = 0,
+  IS_COUNT_BLOCK = 1,
+  IS_COUNT_PREFIX = 2
+};
+
 class Sieve
 {
 public:
@@ -56,15 +63,10 @@ public:
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
   void cross_off_count(uint64_t prime, uint64_t i);
-  bool init_prefix_sums(uint64_t leaves, uint64_t stop);
+  CountMethod init_prefix_sums(uint64_t leaves, uint64_t stop);
   uint64_t count_prefix(uint64_t stop) const;
   uint64_t count_block(uint64_t stop) const;
   static uint64_t align_segment_size(uint64_t size);
-
-  bool is_block_prefix() const
-  {
-    return is_block_prefix_;
-  }
 
   uint64_t get_total_count() const
   {
@@ -151,7 +153,6 @@ private:
   uint64_t count_ = 0;
   uint64_t total_count_ = 0;
   uint64_t counter_size_ = 0;
-  bool is_block_prefix_ = false;
   Vector<uint64_t> sieve_;
   Vector<PrimeState> primeState_;
   Counter counter_;

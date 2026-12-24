@@ -135,8 +135,7 @@ T D_thread_default(T x,
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
       int64_t leaves = (max_m - min_m) / 2;
-      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
-      bool block = prefix && sieve.is_block_prefix();
+      auto count_method = leaves > 0 ? sieve.init_prefix_sums(leaves, max_stop) : IS_COUNT_DEFAULT;
 
       int64_t encoded_prime = FactorTable::encode(b);
       int64_t m = max_m;
@@ -176,8 +175,8 @@ T D_thread_default(T x,
             for (std::size_t i = 0; i < m_count; i++)
             {
               // sieve.count(xp/m - low)
-              int64_t count = block  ? sieve.count_block(xpm_low[i])
-                            : prefix ? sieve.count_prefix(xpm_low[i])
+              int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
+                            : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
                             : sieve.count(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes32[i]) * phi_xpm;
@@ -205,8 +204,8 @@ T D_thread_default(T x,
         for (std::size_t i = 0; i < m_count; i++)
         {
           // sieve.count(xp/m - low)
-          int64_t count = block  ? sieve.count_block(xpm_low[i])
-                        : prefix ? sieve.count_prefix(xpm_low[i])
+          int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
+                        : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
                         : sieve.count(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes32[i]) * phi_xpm;
@@ -244,8 +243,8 @@ T D_thread_default(T x,
             for (std::size_t i = 0; i < m_count; i++)
             {
               // sieve.count(xp/m - low)
-              int64_t count = block  ? sieve.count_block(xpm_low[i])
-                            : prefix ? sieve.count_prefix(xpm_low[i])
+              int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
+                            : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
                             : sieve.count(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes64[i]) * phi_xpm;
@@ -273,8 +272,8 @@ T D_thread_default(T x,
         for (std::size_t i = 0; i < m_count; i++)
         {
           // sieve.count(xp/m - low)
-          int64_t count = block  ? sieve.count_block(xpm_low[i])
-                        : prefix ? sieve.count_prefix(xpm_low[i])
+          int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
+                        : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
                         : sieve.count(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes64[i]) * phi_xpm;
@@ -304,14 +303,13 @@ T D_thread_default(T x,
 
       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       int64_t leaves = l - pi[min_m];
-      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
-      bool block = prefix && sieve.is_block_prefix();
+      auto count_method = leaves > 0 ? sieve.init_prefix_sums(leaves, max_stop) : IS_COUNT_DEFAULT;
 
       for (; primes[l] > min_m; l--)
       {
         int64_t xpq = fast_div64(xp, primes[l]);
-        int64_t count = block  ? sieve.count_block(xpq - low)
-                      : prefix ? sieve.count_prefix(xpq - low)
+        int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpq - low)
+                      : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpq - low)
                       : sieve.count(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         sum += phi_xpq;

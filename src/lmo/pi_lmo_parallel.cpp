@@ -105,16 +105,15 @@ int64_t S2_thread(int64_t x,
 
       int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
       int64_t leaves = (max_m - min_m) / 2;
-      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
-      bool block = prefix && sieve.is_block_prefix();
+      auto count_method = leaves > 0 ? sieve.init_prefix_sums(leaves, max_stop) : IS_COUNT_DEFAULT;
 
       for (int64_t m = max_m; m > min_m; m--)
       {
         if (mu[m] != 0 && lpf[m] > prime)
         {
           int64_t xpm = x / (prime * m);
-          int64_t count = block  ? sieve.count_block(xpm - low)
-                        : prefix ? sieve.count_prefix(xpm - low)
+          int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm - low)
+                        : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm - low)
                         : sieve.count(xpm - low);
           int64_t phi_xpm = phi[b] + count;
           sum -= mu[m] * phi_xpm;
@@ -140,14 +139,13 @@ int64_t S2_thread(int64_t x,
 
       int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
       int64_t leaves = l - pi[min(min_m, y)];
-      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
-      bool block = prefix && sieve.is_block_prefix();
+      auto count_method = leaves > 0 ? sieve.init_prefix_sums(leaves, max_stop) : IS_COUNT_DEFAULT;
 
       for (; primes[l] > min_m; l--)
       {
         int64_t xpq = x / (prime * primes[l]);
-        int64_t count = block  ? sieve.count_block(xpq - low)
-                      : prefix ? sieve.count_prefix(xpq - low)
+        int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpq - low)
+                      : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpq - low)
                       : sieve.count(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         sum += phi_xpq;
