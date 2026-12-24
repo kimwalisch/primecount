@@ -123,7 +123,7 @@ T S2_hard_thread(T x,
           int64_t xpm = fast_div64(xp, factor.to_number(m));
           int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm - low)
                         : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm - low)
-                        : sieve.count(xpm - low);
+                                                           : sieve.count(xpm - low);
           int64_t phi_xpm = phi[b] + count;
           int64_t mu_m = factor.mu(m);
           sum -= mu_m * phi_xpm;
@@ -160,7 +160,7 @@ T S2_hard_thread(T x,
         int64_t xpq = fast_div64(xp, primes[l]);
         int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpq - low)
                       : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpq - low)
-                      : sieve.count(xpq - low);
+                                                         : sieve.count(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         sum += phi_xpq;
       }

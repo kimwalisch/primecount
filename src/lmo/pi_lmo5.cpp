@@ -109,7 +109,7 @@ int64_t S2(int64_t x,
           int64_t xpm = x / (prime * m);
           int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm - low)
                         : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm - low)
-                        : sieve.count(xpm - low);
+                                                           : sieve.count(xpm - low);
           int64_t phi_xpm = phi[b] + count;
           s2 -= mu[m] * phi_xpm;
         }
@@ -141,7 +141,7 @@ int64_t S2(int64_t x,
         int64_t xpq = x / (prime * primes[l]);
         int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpq - low)
                       : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpq - low)
-                      : sieve.count(xpq - low);
+                                                         : sieve.count(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         s2 += phi_xpq;
       }
