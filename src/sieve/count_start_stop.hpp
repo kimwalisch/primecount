@@ -42,38 +42,6 @@
   #include <cpu_supports_arm_sve.hpp>
 #endif
 
-namespace {
-
-#if defined(ENABLE_MULTIARCH_ARM_SVE)
-
-/// svcntd() requires ARM SVE compiler flag
-PRIMECOUNT_TARGET_ENTRY("+sve")
-uint64_t get_svcntd()
-{
-  return svcntd();
-}
-
-#endif
-
-ALWAYS_INLINE uint64_t bytes_per_count_instruction()
-{
-  #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
-    // count_avx512() algorithm
-    if (cpu_supports_avx512_vpopcnt)
-      return sizeof(__m512i);
-  #endif
-
-  #if defined(ENABLE_MULTIARCH_ARM_SVE)
-    // count_arm_sve() algorithm
-    if (cpu_supports_sve)
-      return get_svcntd() * sizeof(uint64_t);
-  #endif
-
-  return DEFAULT_BYTES_PER_COUNT_INSTRUCTION;
-}
-
-} // namespace
-
 namespace primecount {
 
 /// Count 1 bits inside [start, stop]

@@ -26,6 +26,7 @@
 
 #include <cpu_arch_macros.hpp>
 #include <macros.hpp>
+#include <min.hpp>
 #include <popcnt.hpp>
 
 #include <stdint.h>
@@ -161,6 +162,52 @@ ALWAYS_INLINE uint64_t Sieve::count_arm_sve(uint64_t stop)
 }
 
 #endif
+
+ALWAYS_INLINE uint64_t Sieve::count_block(uint64_t stop) const
+{
+  uint64_t word = stop / 240;
+  uint64_t block = word / 8;
+  const uint64_t* sieve = &sieve_[block * 8];
+  const uint64_t* mask = &first_words[8 - word % 8];
+  uint64_t cnt = counter_.prefix[block];
+
+  for (uint64_t i = 0; i < 8; i++)
+    cnt += popcnt64(sieve[i] & mask[i]);
+
+  cnt += popcnt64(sieve_[word] & unset_larger[stop % 240]);
+  return cnt;
+}
+
+ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
+{
+  uint64_t word = stop / 240;
+  uint64_t shift = counter_.log2_dist - 3;
+  uint64_t c = word >> shift;
+  uint64_t first = c << shift;
+  uint64_t words = word - first;
+  const uint32_t* counter = &counter_.counter[c & ~7ull];
+  const uint32_t* counter_mask = &first_counters[8 - (c & 7)];
+  const uint64_t* sieve = &sieve_[first];
+  uint64_t cnt = counter_.prefix[c / 8];
+  uint32_t counter_cnt = 0;
+
+  for (uint64_t j = 0; j < 8; j++)
+    counter_cnt += counter[j] & counter_mask[j];
+
+  for (uint64_t i = 0; i < (1ull << shift); i += 8)
+  {
+    uint64_t n = min(words, 8);
+    const uint64_t* mask = &first_words[8 - n];
+    words -= n;
+
+    for (uint64_t j = 0; j < 8; j++)
+      cnt += popcnt64(sieve[i + j] & mask[j]);
+  }
+
+  cnt += counter_cnt;
+  cnt += popcnt64(sieve_[word] & unset_larger[stop % 240]);
+  return cnt;
+}
 
 } // namespace
 

@@ -250,6 +250,18 @@ const Array<uint64_t, 240> Sieve::unset_larger =
   unset_l(235), unset_l(236), unset_l(237), unset_l(238), unset_l(239)
 };
 
+const Array<uint64_t, 16> Sieve::first_words =
+{
+  ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull,
+  0, 0, 0, 0, 0, 0, 0, 0
+};
+
+const Array<uint32_t, 16> Sieve::first_counters =
+{
+  ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u,
+  0, 0, 0, 0, 0, 0, 0, 0
+};
+
 } // namespace
 
 #endif

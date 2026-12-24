@@ -107,8 +107,12 @@ T S2_hard_thread(T x,
       if (prime >= max_m)
         goto next_segment;
 
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       min_m = factor.to_index(min_m);
       max_m = factor.to_index(max_m);
+      int64_t leaves = (max_m - min_m) / 2;
+      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
+      bool block = prefix && sieve.is_block_prefix();
       int64_t encoded_prime = factor.encode(b);
 
       for (int64_t m = max_m; m > min_m; m--)
@@ -117,7 +121,9 @@ T S2_hard_thread(T x,
         if (factor[m] > encoded_prime)
         {
           int64_t xpm = fast_div64(xp, factor.to_number(m));
-          int64_t count = sieve.count(xpm - low);
+          int64_t count = block  ? sieve.count_block(xpm - low)
+                        : prefix ? sieve.count_prefix(xpm - low)
+                        : sieve.count(xpm - low);
           int64_t phi_xpm = phi[b] + count;
           int64_t mu_m = factor.mu(m);
           sum -= mu_m * phi_xpm;
@@ -145,10 +151,17 @@ T S2_hard_thread(T x,
       if (prime >= primes[l])
         goto next_segment;
 
+      int64_t max_stop = min(fast_div(xp, min_hard + 1), high - 1) - low;
+      int64_t leaves = l - pi[min_hard];
+      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
+      bool block = prefix && sieve.is_block_prefix();
+
       for (; primes[l] > min_hard; l--)
       {
         int64_t xpq = fast_div64(xp, primes[l]);
-        int64_t count = sieve.count(xpq - low);
+        int64_t count = block  ? sieve.count_block(xpq - low)
+                      : prefix ? sieve.count_prefix(xpq - low)
+                      : sieve.count(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         sum += phi_xpq;
       }

@@ -238,8 +238,13 @@ T D_thread_avx512(T x,
                            mertens_y[b], primes, pi, factor_table,
                            sieve, events, sorter, max_m);
 
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
+      int64_t leaves = (max_m - min_m) / 2;
+      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
+      bool block = prefix && sieve.is_block_prefix();
+
       int64_t encoded_prime = FactorTable::encode(b);
       int64_t m = max_m;
       std::size_t m_count = 0;
@@ -276,7 +281,9 @@ T D_thread_avx512(T x,
             for (std::size_t i = 0; i < m_count; i++)
             {
               // sieve.count(xp/m - low)
-              int64_t count = sieve.count_avx512(xpm_low[i]);
+              int64_t count = block  ? sieve.count_block(xpm_low[i])
+                            : prefix ? sieve.count_prefix(xpm_low[i])
+                            : sieve.count_avx512(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes32[i]) * phi_xpm;
             }
@@ -308,7 +315,9 @@ T D_thread_avx512(T x,
         for (std::size_t i = 0; i < m_count; i++)
         {
           // sieve.count(xp/m - low)
-          int64_t count = sieve.count_avx512(xpm_low[i]);
+          int64_t count = block  ? sieve.count_block(xpm_low[i])
+                        : prefix ? sieve.count_prefix(xpm_low[i])
+                        : sieve.count_avx512(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes32[i]) * phi_xpm;
         }
@@ -343,7 +352,9 @@ T D_thread_avx512(T x,
             for (std::size_t i = 0; i < m_count; i++)
             {
               // sieve.count(xp/m - low)
-              int64_t count = sieve.count_avx512(xpm_low[i]);
+              int64_t count = block  ? sieve.count_block(xpm_low[i])
+                            : prefix ? sieve.count_prefix(xpm_low[i])
+                            : sieve.count_avx512(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes64[i]) * phi_xpm;
             }
@@ -375,7 +386,9 @@ T D_thread_avx512(T x,
         for (std::size_t i = 0; i < m_count; i++)
         {
           // sieve.count(xp/m - low)
-          int64_t count = sieve.count_avx512(xpm_low[i]);
+          int64_t count = block  ? sieve.count_block(xpm_low[i])
+                        : prefix ? sieve.count_prefix(xpm_low[i])
+                        : sieve.count_avx512(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes64[i]) * phi_xpm;
         }
@@ -402,10 +415,17 @@ T D_thread_avx512(T x,
       if (prime >= primes[l])
         goto next_segment;
 
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+      int64_t leaves = l - pi[min_m];
+      bool prefix = leaves > 0 && sieve.init_prefix_sums(leaves, max_stop);
+      bool block = prefix && sieve.is_block_prefix();
+
       for (; primes[l] > min_m; l--)
       {
         int64_t xpq = fast_div64(xp, primes[l]);
-        int64_t count = sieve.count_avx512(xpq - low);
+        int64_t count = block  ? sieve.count_block(xpq - low)
+                      : prefix ? sieve.count_prefix(xpq - low)
+                      : sieve.count_avx512(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         sum += phi_xpq;
       }
