@@ -99,11 +99,7 @@ int64_t S2(int64_t x,
         goto next_segment;
 
       int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
-      int64_t leaves = (max_m - min_m) / 2;
-      auto count_method = IS_COUNT_DEFAULT;
-
-      if (leaves > 0)
-        count_method = sieve.init_prefix_sums(leaves, max_stop);
+      auto count_method = sieve.init_prefix_sums(min_m, max_m, max_stop);
 
       for (int64_t m = max_m; m > min_m; m--)
       {
@@ -136,11 +132,7 @@ int64_t S2(int64_t x,
         goto next_segment;
 
       int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
-      int64_t leaves = l - pi[min(min_m, y)];
-      auto count_method = IS_COUNT_DEFAULT;
-
-      if (leaves > 0)
-        count_method = sieve.init_prefix_sums(leaves, max_stop);
+      auto count_method = sieve.init_prefix_sums(pi[min(min_m, y)], l, max_stop);
 
       for (; primes[l] > min_m; l--)
       {

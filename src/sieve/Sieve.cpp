@@ -108,8 +108,12 @@ void Sieve::allocate_counter(uint64_t low)
   sieve_.resize(words);
 }
 
-CountMethod Sieve::init_prefix_sums(uint64_t leaves, uint64_t stop)
+CountMethod Sieve::init_prefix_sums(uint64_t min_leaf, uint64_t max_leaf, uint64_t stop)
 {
+  if (max_leaf <= min_leaf)
+    return IS_COUNT_DEFAULT;
+
+  uint64_t leaves = max_leaf - min_leaf;
   uint64_t leaf_dist = stop / leaves;
   uint64_t last = (stop / 30) >> counter_.log2_dist;
   uint32_t sum = 0;
