@@ -63,7 +63,7 @@ public:
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
   void cross_off_count(uint64_t prime, uint64_t i);
-  CountMethod init_prefix_sums(uint64_t min_leaf, uint64_t max_leaf, uint64_t stop);
+  CountMethod init_prefix_sums(int64_t leaves, uint64_t stop);
   uint64_t count_prefix(uint64_t stop) const;
   uint64_t count_block(uint64_t stop) const;
   static uint64_t align_segment_size(uint64_t size);
