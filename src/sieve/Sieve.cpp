@@ -131,10 +131,10 @@ bool Sieve::init_prefix_sums(uint64_t leaves, uint64_t stop)
 
   for (uint64_t i = 0; i <= last / 8; i++)
   {
+    const uint32_t* counter = &counter_[i * 8];
     counter_.prefix[i] = sum;
-
-    for (uint64_t j = 0; j < 8; j++)
-      sum += counter_[i * 8 + j];
+    sum += counter[0] + counter[1] + counter[2] + counter[3] +
+           counter[4] + counter[5] + counter[6] + counter[7];
   }
 
   return true;

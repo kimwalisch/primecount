@@ -170,10 +170,14 @@ ALWAYS_INLINE uint64_t Sieve::count_block(uint64_t stop) const
   const uint64_t* sieve = &sieve_[block * 8];
   const uint64_t* mask = &first_words[8 - word % 8];
   uint64_t cnt = counter_.prefix[block];
-
-  for (uint64_t i = 0; i < 8; i++)
-    cnt += popcnt64(sieve[i] & mask[i]);
-
+  cnt += popcnt64(sieve[0] & mask[0]);
+  cnt += popcnt64(sieve[1] & mask[1]);
+  cnt += popcnt64(sieve[2] & mask[2]);
+  cnt += popcnt64(sieve[3] & mask[3]);
+  cnt += popcnt64(sieve[4] & mask[4]);
+  cnt += popcnt64(sieve[5] & mask[5]);
+  cnt += popcnt64(sieve[6] & mask[6]);
+  cnt += popcnt64(sieve[7] & mask[7]);
   cnt += popcnt64(sieve_[word] & unset_larger[stop % 240]);
   return cnt;
 }
@@ -189,10 +193,14 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
   const uint32_t* counter_mask = &first_counters[8 - (c & 7)];
   const uint64_t* sieve = &sieve_[first];
   uint64_t cnt = counter_.prefix[c / 8];
-  uint32_t counter_cnt = 0;
-
-  for (uint64_t j = 0; j < 8; j++)
-    counter_cnt += counter[j] & counter_mask[j];
+  uint32_t counter_cnt = counter[0] & counter_mask[0];
+  counter_cnt += counter[1] & counter_mask[1];
+  counter_cnt += counter[2] & counter_mask[2];
+  counter_cnt += counter[3] & counter_mask[3];
+  counter_cnt += counter[4] & counter_mask[4];
+  counter_cnt += counter[5] & counter_mask[5];
+  counter_cnt += counter[6] & counter_mask[6];
+  counter_cnt += counter[7] & counter_mask[7];
 
   for (uint64_t i = 0; i < (1ull << shift); i += 8)
   {
@@ -200,8 +208,14 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
     const uint64_t* mask = &first_words[8 - n];
     words -= n;
 
-    for (uint64_t j = 0; j < 8; j++)
-      cnt += popcnt64(sieve[i + j] & mask[j]);
+    cnt += popcnt64(sieve[i + 0] & mask[0]);
+    cnt += popcnt64(sieve[i + 1] & mask[1]);
+    cnt += popcnt64(sieve[i + 2] & mask[2]);
+    cnt += popcnt64(sieve[i + 3] & mask[3]);
+    cnt += popcnt64(sieve[i + 4] & mask[4]);
+    cnt += popcnt64(sieve[i + 5] & mask[5]);
+    cnt += popcnt64(sieve[i + 6] & mask[6]);
+    cnt += popcnt64(sieve[i + 7] & mask[7]);
   }
 
   cnt += counter_cnt;
