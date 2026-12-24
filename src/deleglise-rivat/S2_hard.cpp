@@ -111,7 +111,11 @@ T S2_hard_thread(T x,
       min_m = factor.to_index(min_m);
       max_m = factor.to_index(max_m);
       int64_t leaves = (max_m - min_m) / 2;
-      auto count_method = leaves > 0 ? sieve.init_prefix_sums(leaves, max_stop) : IS_COUNT_DEFAULT;
+      auto count_method = IS_COUNT_DEFAULT;
+
+      if (leaves > 0)
+        count_method = sieve.init_prefix_sums(leaves, max_stop);
+
       int64_t encoded_prime = factor.encode(b);
 
       for (int64_t m = max_m; m > min_m; m--)
@@ -152,7 +156,10 @@ T S2_hard_thread(T x,
 
       int64_t max_stop = min(fast_div(xp, min_hard + 1), high - 1) - low;
       int64_t leaves = l - pi[min_hard];
-      auto count_method = leaves > 0 ? sieve.init_prefix_sums(leaves, max_stop) : IS_COUNT_DEFAULT;
+      auto count_method = IS_COUNT_DEFAULT;
+
+      if (leaves > 0)
+        count_method = sieve.init_prefix_sums(leaves, max_stop);
 
       for (; primes[l] > min_hard; l--)
       {
