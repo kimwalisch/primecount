@@ -123,25 +123,12 @@ void Sieve::allocate_counter(uint64_t low)
 }
 
 /// Select the fastest count method for the leaves of the
-/// current sieving prime and compute the prefix sums of the
-/// counter array it needs: count_block() uses one prefix sum
-/// per counter, count_prefix() one prefix sum per 8 counters.
-/// count(stop) resumes counting at the previous leaf using
-/// loops whose number of iterations varies with the distance
-/// between consecutive leaves, which causes branch
-/// mispredictions. count_block(stop) and count_prefix(stop)
-/// execute a fixed number of operations per leaf and do not
-/// depend on the previous leaf.
-///
-/// leaves is the (estimated) number of leaves and stop is the
-/// largest leaf. The prefix sums are only computed up to stop,
-/// i.e. count_block(n) and count_prefix(n) require n <= stop.
-/// The prefix sums are valid until the next cross_off_count().
-///
-/// The caller should store the count method in a local
-/// variable and select the count function at each call site,
-/// which benchmarked faster than selecting it inside a Sieve
-/// method.
+/// current sieving prime and compute the prefix sums that it
+/// needs. Unlike count(stop), whose loops cause branch
+/// mispredictions, count_block() and count_prefix() execute
+/// a fixed number of operations per leaf. The prefix sums
+/// are computed up to stop (the largest leaf) and are valid
+/// until the next cross_off_count().
 ///
 CountMethod Sieve::init_prefix_sums(int64_t leaves, uint64_t stop)
 {
