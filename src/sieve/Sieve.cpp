@@ -60,6 +60,23 @@ Sieve::Sieve(uint64_t low,
   segment_size = align_segment_size(segment_size);
   primeState_.reserve(primes_size);
   allocate_counter(low, segment_size);
+
+  // The 8 bits of each sieve vector byte correspond to the
+  // offsets = {1, 7, 11, 13, 17, 19, 23, 29}. The sieve
+  // vector uses the uint64_t type, and each uint64_t item
+  // corresponds to: 30 * sizeof(uint64_t) = 240 numbers.
+  uint64_t sieve_size = segment_size / 240;
+
+  // count_block() and count_prefix() read whole counter
+  // intervals, possibly past the end of the sieve array (the
+  // words after stop are masked out). Hence we zero-pad the
+  // sieve array's capacity (not its size) up to the next
+  // multiple of the counter distance. As the sieve array is
+  // still empty, resize() allocates exactly this capacity.
+  uint64_t sieve_size_with_padding = counter_size_ * counter_.dist / 240;
+  sieve_.resize(sieve_size_with_padding);
+  std::fill(sieve_.begin() + sieve_size, sieve_.end(), 0);
+  sieve_.resize(sieve_size);
 }
 
 /// Each element of the counter array contains the
@@ -94,29 +111,21 @@ void Sieve::allocate_counter(uint64_t low, uint64_t segment_size)
   // an interval of size: sieve_limit^(1/4) * 15.
   // Hence the max(counter value) < 2^20.
   ASSERT(bytes * 8 <= pstd::numeric_limits<uint32_t>::max());
-
-  // The 8 bits of each sieve vector byte correspond to the
-  // offsets = {1, 7, 11, 13, 17, 19, 23, 29}. The sieve
-  // vector uses the uint64_t type, and each uint64_t item
-  // corresponds to: 30 * sizeof(uint64_t) = 240 numbers.
-  uint64_t words = segment_size / 240;
-  counter_size_ = ceil_div(words * 8, bytes);
   counter_.dist = bytes * 30;
   counter_.log2_dist = ilog2(bytes);
+  counter_size_ = ceil_div(segment_size, counter_.dist);
   counter_.prefix.resize(counter_size_);
 
-  // count_block() and count_prefix() read whole counter
-  // intervals and groups of 8 counters, possibly past the
-  // end of the arrays (the data after stop is masked out).
-  // Hence we zero-pad the counter array with 8 counters and
-  // the sieve array's capacity (not its size) up to the next
-  // multiple of the counter distance. As the sieve array is
-  // still empty, resize() allocates exactly this capacity.
+  // init_prefix_sums() and count_prefix() read whole groups
+  // of 8 counters, possibly past the end of the counter array
+  // (the counters after stop are masked out). Hence we pad
+  // the counter array's capacity (not its size) with 8
+  // counters. We zero all counters as init_counter() doesn't
+  // write the counters after the end of a short segment, and
+  // reading uninitialized memory is undefined behavior.
   counter_.counter.resize(counter_size_ + 8);
   std::fill(counter_.counter.begin(), counter_.counter.end(), 0);
-  sieve_.resize(counter_size_ * bytes / 8);
-  std::fill(sieve_.begin() + words, sieve_.end(), 0);
-  sieve_.resize(words);
+  counter_.counter.resize(counter_size_);
 }
 
 /// Select the fastest count method for the leaves of the
