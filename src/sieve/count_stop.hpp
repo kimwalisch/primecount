@@ -221,29 +221,37 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
   counter_cnt += counter[5] & counter_mask[5];
   counter_cnt += counter[6] & counter_mask[6];
   counter_cnt += counter[7] & counter_mask[7];
+  cnt += counter_cnt;
 
-  // This loop iterates over all words of counter c, the words
-  // >= the stop word are masked out. Hence the number of
-  // iterations only depends on counter_.dist, which avoids
-  // branch mispredictions.
-  for (uint64_t i = 0; i < (1ull << shift); i += 8)
+  // Count the complete groups of 8 words of counter c that
+  // precede the stop word without masks. Only the last group,
+  // which contains the stop word, is masked.
+  uint64_t full = words & ~7ull;
+
+  for (uint64_t i = 0; i < full; i += 8)
   {
-    uint64_t n = min(words, 8);
-    const uint64_t* mask = &first_words[8 - n];
-    words -= n;
-
-    cnt += popcnt64(sieve[i + 0] & mask[0]);
-    cnt += popcnt64(sieve[i + 1] & mask[1]);
-    cnt += popcnt64(sieve[i + 2] & mask[2]);
-    cnt += popcnt64(sieve[i + 3] & mask[3]);
-    cnt += popcnt64(sieve[i + 4] & mask[4]);
-    cnt += popcnt64(sieve[i + 5] & mask[5]);
-    cnt += popcnt64(sieve[i + 6] & mask[6]);
-    cnt += popcnt64(sieve[i + 7] & mask[7]);
+    cnt += popcnt64(sieve[i + 0]);
+    cnt += popcnt64(sieve[i + 1]);
+    cnt += popcnt64(sieve[i + 2]);
+    cnt += popcnt64(sieve[i + 3]);
+    cnt += popcnt64(sieve[i + 4]);
+    cnt += popcnt64(sieve[i + 5]);
+    cnt += popcnt64(sieve[i + 6]);
+    cnt += popcnt64(sieve[i + 7]);
   }
 
-  cnt += counter_cnt;
+  sieve += full;
+  const uint64_t* mask = &first_words[8 - words % 8];
+  cnt += popcnt64(sieve[0] & mask[0]);
+  cnt += popcnt64(sieve[1] & mask[1]);
+  cnt += popcnt64(sieve[2] & mask[2]);
+  cnt += popcnt64(sieve[3] & mask[3]);
+  cnt += popcnt64(sieve[4] & mask[4]);
+  cnt += popcnt64(sieve[5] & mask[5]);
+  cnt += popcnt64(sieve[6] & mask[6]);
+  cnt += popcnt64(sieve[7] & mask[7]);
   cnt += popcnt64(sieve_[word] & unset_larger[stop % 240]);
+
   return cnt;
 }
 
