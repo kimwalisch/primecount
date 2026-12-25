@@ -3,7 +3,7 @@
 /// @brief AVX2 implementation of the D formula (hard special leaves)
 ///        in Xavier Gourdon's prime counting algorithm. This algorithm
 ///        is identical to D_thread_default() in D_default.hpp except
-///        for AVX2 vectorization of index filtering.
+///        for AVX2 vectorization of index filtering and counting.
 ///
 ///        For performance it is important that all AVX2 helper
 ///        functions are inlined by the compiler. We achieve this
@@ -241,8 +241,8 @@ T D_thread_avx2(T x,
             for (std::size_t i = 0; i < m_count; i++)
             {
               // sieve.count(xp/m - low)
-              int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
-                            : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
+              int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
+                            : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
                                                                : sieve.count(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes32[i]) * phi_xpm;
@@ -270,8 +270,8 @@ T D_thread_avx2(T x,
         for (std::size_t i = 0; i < m_count; i++)
         {
           // sieve.count(xp/m - low)
-          int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
-                        : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
+          int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
+                        : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
                                                            : sieve.count(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes32[i]) * phi_xpm;
@@ -313,8 +313,8 @@ T D_thread_avx2(T x,
             for (std::size_t i = 0; i < m_count; i++)
             {
               // sieve.count(xp/m - low)
-              int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
-                            : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
+              int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
+                            : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
                                                                : sieve.count(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes64[i]) * phi_xpm;
@@ -342,8 +342,8 @@ T D_thread_avx2(T x,
         for (std::size_t i = 0; i < m_count; i++)
         {
           // sieve.count(xp/m - low)
-          int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpm_low[i])
-                        : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpm_low[i])
+          int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
+                        : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
                                                            : sieve.count(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes64[i]) * phi_xpm;
@@ -378,8 +378,8 @@ T D_thread_avx2(T x,
       for (; primes[l] > min_m; l--)
       {
         int64_t xpq = fast_div64(xp, primes[l]);
-        int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block(xpq - low)
-                      : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix(xpq - low)
+        int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpq - low)
+                      : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpq - low)
                                                          : sieve.count(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         sum += phi_xpq;

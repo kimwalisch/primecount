@@ -25,7 +25,9 @@
     defined(ENABLE_MULTIARCH_ARM_SVE)
   #include <arm_sve.h>
 #elif defined(ENABLE_AVX512_VPOPCNT) || \
-      defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+      defined(ENABLE_MULTIARCH_AVX512_VPOPCNT) || \
+      defined(ENABLE_AVX2) || \
+      defined(ENABLE_MULTIARCH_AVX2)
   #include <immintrin.h>
 #endif
 
@@ -33,16 +35,30 @@
 #if defined(ENABLE_AVX512_VPOPCNT)
   #define SIEVE_COUNT_DEFAULT count_avx512
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_AVX512
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_avx512
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_avx512
 #elif defined(ENABLE_ARM_SVE)
+  #include <arm_neon.h>
   #define SIEVE_COUNT_DEFAULT count_arm_sve
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_ARM_SVE
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_arm_neon
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_arm_neon
+#elif defined(ENABLE_AVX2)
+  #define SIEVE_COUNT_DEFAULT count_popcnt64
+  #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_POPCNT64
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_avx2
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_avx2
 #elif defined(ENABLE_ARM_NEON)
   #include <arm_neon.h>
   #define SIEVE_COUNT_DEFAULT count_arm_neon
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_ARM_NEON
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_arm_neon
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_arm_neon
 #else
   #define SIEVE_COUNT_DEFAULT count_popcnt64
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_POPCNT64
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_popcnt64
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_popcnt64
 #endif
 
 /// POPCNT64 /////////////////////////////////////////////////////////
