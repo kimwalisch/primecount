@@ -85,7 +85,11 @@ void Sieve::allocate_counter(uint64_t low)
   double counter_dist = std::sqrt(average_leaf_dist);
 
   // Each counter array element counts the unsieved elements
-  // of one or more 64-byte blocks of the sieve array.
+  // of one or more 64-byte blocks of the sieve array, since
+  // count_block() and count_prefix() count 8 words (64 bytes)
+  // at once. The factor 1/4 is a tuning parameter. For
+  // low < 260^4 we get 64-byte counters, which are required
+  // by count_block().
   uint64_t bytes = uint64_t(counter_dist / 4);
   bytes = max(bytes, 64);
   bytes = next_power_of_2(bytes);
@@ -101,6 +105,16 @@ void Sieve::allocate_counter(uint64_t low)
   counter_.dist = bytes * 30;
   counter_.log2_dist = ilog2(bytes);
   counter_.prefix.resize(counter_size_);
+
+  // count_block() and count_prefix() always read whole
+  // 64-byte blocks, whole counter intervals and whole groups
+  // of 8 counters, the words and counters after stop are
+  // masked out. These reads may extend past the end of the
+  // sieve array and the counter array. Hence we pad the
+  // counter array with 8 counters and increase the capacity
+  // (not the size) of the sieve array up to the next
+  // multiple of the counter distance. The padding is
+  // zero-initialized to avoid reading uninitialized memory.
   counter_.counter.resize(counter_size_ + 8);
   std::fill(counter_.counter.begin(), counter_.counter.end(), 0);
   sieve_.resize(counter_size_ * bytes / 8);
@@ -108,6 +122,27 @@ void Sieve::allocate_counter(uint64_t low)
   sieve_.resize(words);
 }
 
+/// Select the fastest count method for the leaves of the
+/// current sieving prime and compute the prefix sums of the
+/// counter array it needs: count_block() uses one prefix sum
+/// per counter, count_prefix() one prefix sum per 8 counters.
+/// count(stop) resumes counting at the previous leaf using
+/// loops whose number of iterations varies with the distance
+/// between consecutive leaves, which causes branch
+/// mispredictions. count_block(stop) and count_prefix(stop)
+/// execute a fixed number of operations per leaf and do not
+/// depend on the previous leaf.
+///
+/// leaves is the (estimated) number of leaves and stop is the
+/// largest leaf. The prefix sums are only computed up to stop,
+/// i.e. count_block(n) and count_prefix(n) require n <= stop.
+/// The prefix sums are valid until the next cross_off_count().
+///
+/// The caller should store the count method in a local
+/// variable and select the count function at each call site,
+/// which benchmarked faster than selecting it inside a Sieve
+/// method.
+///
 CountMethod Sieve::init_prefix_sums(int64_t leaves, uint64_t stop)
 {
   if (leaves <= 0)
@@ -117,6 +152,10 @@ CountMethod Sieve::init_prefix_sums(int64_t leaves, uint64_t stop)
   uint64_t last = (stop / 30) >> counter_.log2_dist;
   uint32_t sum = 0;
 
+  // count_block() requires 64-byte counters and one prefix
+  // sum per counter, i.e. one addition per 64-byte block.
+  // Hence we only use it if there are many leaves, at least
+  // 1 leaf per 8 blocks.
   if (counter_.log2_dist == 6 && uint64_t(leaves) * 8 >= counter_size_)
   {
     for (uint64_t i = 0; i <= last; i++)
@@ -128,6 +167,14 @@ CountMethod Sieve::init_prefix_sums(int64_t leaves, uint64_t stop)
     return IS_COUNT_BLOCK;
   }
 
+  // count_prefix() reads all counter_.dist / 240 words of a
+  // counter interval, whereas count() resumes counting at the
+  // previous leaf. Hence, for larger counter distances and
+  // dense leaves count() is faster. For 64-byte counters
+  // (counter_.dist = 1920) count_prefix() is always used.
+  // The factor 16 is a tuning parameter. Since counter_.dist
+  // grows like low^(1/4), this also preserves the runtime
+  // complexity of batch counting for dense leaves.
   if (leaf_dist * 16 < counter_.dist - 1920)
     return IS_COUNT_DEFAULT;
 

@@ -163,6 +163,14 @@ ALWAYS_INLINE uint64_t Sieve::count_arm_sve(uint64_t stop)
 
 #endif
 
+/// Count 1 bits inside [0, stop] using the prefix sums of
+/// init_prefix_sums(), one per 64-byte block. The result is
+/// the sum of: prefix[block] (the 1 bits of all previous
+/// blocks), the words of the block that precede the stop
+/// word and the bits <= stop of the stop word. We always
+/// count all 8 words of the block using masks, as a loop
+/// over word % 8 words would cause branch mispredictions.
+///
 ALWAYS_INLINE uint64_t Sieve::count_block(uint64_t stop) const
 {
   uint64_t word = stop / 240;
@@ -182,6 +190,15 @@ ALWAYS_INLINE uint64_t Sieve::count_block(uint64_t stop) const
   return cnt;
 }
 
+/// Count 1 bits inside [0, stop] using the prefix sums of
+/// init_prefix_sums(), one per 8 counters. Each counter
+/// spans 2^shift words. Let c be the counter that contains
+/// the stop word, the result is the sum of: prefix[c / 8]
+/// (the 1 bits of all previous groups of 8 counters), the
+/// counters of c's group that precede c, the words of
+/// counter c that precede the stop word and the bits <= stop
+/// of the stop word.
+///
 ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
 {
   uint64_t word = stop / 240;
@@ -193,6 +210,9 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
   const uint32_t* counter_mask = &first_counters[8 - (c & 7)];
   const uint64_t* sieve = &sieve_[first];
   uint64_t cnt = counter_.prefix[c / 8];
+
+  // Summing the counters in a separate uint32_t variable
+  // allows the compiler to vectorize these 8 additions.
   uint32_t counter_cnt = counter[0] & counter_mask[0];
   counter_cnt += counter[1] & counter_mask[1];
   counter_cnt += counter[2] & counter_mask[2];
@@ -202,6 +222,10 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const
   counter_cnt += counter[6] & counter_mask[6];
   counter_cnt += counter[7] & counter_mask[7];
 
+  // This loop iterates over all words of counter c, the words
+  // >= the stop word are masked out. Hence the number of
+  // iterations only depends on counter_.dist, which avoids
+  // branch mispredictions.
   for (uint64_t i = 0; i < (1ull << shift); i += 8)
   {
     uint64_t n = min(words, 8);
