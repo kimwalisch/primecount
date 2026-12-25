@@ -175,7 +175,7 @@ CountMethod Sieve::init_prefix_sums(int64_t leaves, uint64_t stop)
   // The factor 16 is a tuning parameter. Since counter_.dist
   // grows like low^(1/4), this also preserves the runtime
   // complexity of batch counting for dense leaves.
-  if (leaf_dist * 16 < counter_.dist - 1920)
+  if (leaf_dist * 16 + 1920 < counter_.dist)
     return IS_COUNT_DEFAULT;
 
   for (uint64_t i = 0; i <= last / 8; i++)
