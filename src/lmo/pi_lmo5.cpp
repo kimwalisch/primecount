@@ -24,6 +24,7 @@
 ///
 
 #include <primecount-internal.hpp>
+#include <BaseFactorTable.hpp>
 #include <sieve/Sieve.hpp>
 #include <generate_primes.hpp>
 #include <min.hpp>
@@ -99,7 +100,9 @@ int64_t S2(int64_t x,
         goto next_segment;
 
       int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
-      int64_t leaves = (max_m - min_m) / 2;
+      int64_t min_index = BaseFactorTable::to_index(min_m);
+      int64_t max_index = BaseFactorTable::to_index(max_m);
+      int64_t leaves = (max_index - min_index) / 2;
       auto count_method = sieve.init_prefix_sums(leaves, max_stop);
 
       for (int64_t m = max_m; m > min_m; m--)
