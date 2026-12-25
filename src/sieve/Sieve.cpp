@@ -95,13 +95,22 @@ void Sieve::allocate_counter(uint64_t low, uint64_t segment_size)
   double average_leaf_dist = std::sqrt(low);
   double counter_dist = std::sqrt(average_leaf_dist);
 
+  // The factor 7.5 is a tuning parameter. A larger factor,
+  // i.e. larger counters, speeds up init_prefix_sums() as it
+  // computes fewer prefix sums, but slows down count_prefix()
+  // as it reads all words of a counter interval for each
+  // leaf. init_prefix_sums() then also selects count() more
+  // often and count_block() less often, as count_block()
+  // requires 64-byte counters. A smaller factor has the
+  // opposite effects.
+  counter_.dist = uint64_t(counter_dist * 7.5);
+
   // Each counter array element counts the unsieved elements
   // of one or more 64-byte blocks of the sieve array, since
   // count_block() and count_prefix() count 8 words (64 bytes)
-  // at once. The factor 1/4 is a tuning parameter. For
-  // low < 260^4 we get 64-byte counters, which are required
-  // by count_block().
-  uint64_t bytes = uint64_t(counter_dist / 4);
+  // at once. For low < 260^4 we get 64-byte counters, which
+  // are required by count_block().
+  uint64_t bytes = counter_.dist / 30;
   bytes = max(bytes, 64);
   bytes = next_power_of_2(bytes);
 
