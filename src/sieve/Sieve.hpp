@@ -135,7 +135,7 @@ public:
 
 private:
   void add(uint64_t prime, uint64_t i);
-  void allocate_counter(uint64_t low);
+  void allocate_counter(uint64_t low, uint64_t segment_size);
   void reset_counter();
   void resize_sieve(uint64_t low, uint64_t high);
   uint64_t pre_sieve(uint64_t max_i, uint64_t low);
