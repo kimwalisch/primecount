@@ -243,7 +243,7 @@ T D_thread_avx2(T x,
               // sieve.count(xp/m - low)
               int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
                             : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
-                                                               : sieve.count(xpm_low[i]);
+                                                               : sieve.count_avx2(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes32[i]) * phi_xpm;
             }
@@ -272,7 +272,7 @@ T D_thread_avx2(T x,
           // sieve.count(xp/m - low)
           int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
                         : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
-                                                           : sieve.count(xpm_low[i]);
+                                                           : sieve.count_avx2(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes32[i]) * phi_xpm;
         }
@@ -315,7 +315,7 @@ T D_thread_avx2(T x,
               // sieve.count(xp/m - low)
               int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
                             : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
-                                                               : sieve.count(xpm_low[i]);
+                                                               : sieve.count_avx2(xpm_low[i]);
               int64_t phi_xpm = phi[b] + count;
               sum -= factor.mu(m_indexes64[i]) * phi_xpm;
             }
@@ -344,7 +344,7 @@ T D_thread_avx2(T x,
           // sieve.count(xp/m - low)
           int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpm_low[i])
                         : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpm_low[i])
-                                                           : sieve.count(xpm_low[i]);
+                                                           : sieve.count_avx2(xpm_low[i]);
           int64_t phi_xpm = phi[b] + count;
           sum -= factor.mu(m_indexes64[i]) * phi_xpm;
         }
@@ -380,7 +380,7 @@ T D_thread_avx2(T x,
         int64_t xpq = fast_div64(xp, primes[l]);
         int64_t count = (count_method & IS_COUNT_BLOCK)  ? sieve.count_block_avx2(xpq - low)
                       : (count_method & IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(xpq - low)
-                                                         : sieve.count(xpq - low);
+                                                         : sieve.count_avx2(xpq - low);
         int64_t phi_xpq = phi[b] + count;
         sum += phi_xpq;
       }

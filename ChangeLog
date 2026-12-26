@@ -2,6 +2,7 @@ Changes in primecount-9.2, 2026-12-26
 
 * count_block.hpp, count_prefix.hpp: Count the hard special leaves using ARM NEON on ARM64, up to 1.25x faster D(x), S2_hard(x) and pi_lmo(x) with GCC.
 * count_block.hpp, count_prefix.hpp: Add AVX2 and AVX512 implementations of count_block() and count_prefix() for D(x).
+* count_stop.hpp: Add count_avx2() for D(x), avoids the runtime POPCNT check of popcnt64() in multiarch builds.
 * Sieve.cpp: Count the hard special leaves using prefix sums of 64-byte block counters, up to 1.5x faster D(x) and 1.4x faster S2_hard(x).
 * DHyperbola.cpp: Adapt the factor table scan threshold to the range of candidate primes.
 * DHyperbola.cpp: Filter semiprime indexes in batches to reduce branch mispredictions.

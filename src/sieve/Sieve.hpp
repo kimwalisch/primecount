@@ -95,6 +95,20 @@ public:
   /// Count 1 bits inside [0, stop] using prefix sums
   uint64_t SIEVE_COUNT_BLOCK_DEFAULT(uint64_t stop) const;
 
+#if defined(ENABLE_MULTIARCH_AVX2)
+  /// Count 1 bits inside [0, stop]
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_avx2(uint64_t stop);
+
+  /// Count 1 bits inside [0, stop] using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_prefix_avx2(uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_block_avx2(uint64_t stop) const;
+#endif
+
 #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
   /// Count 1 bits inside [0, stop]
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
@@ -111,16 +125,6 @@ public:
   /// Count 1 bits inside [0, stop] using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
   uint64_t count_block_avx512(uint64_t stop) const;
-#endif
-
-#if defined(ENABLE_MULTIARCH_AVX2)
-  /// Count 1 bits inside [0, stop] using prefix sums
-  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
-  uint64_t count_prefix_avx2(uint64_t stop) const;
-
-  /// Count 1 bits inside [0, stop] using prefix sums
-  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
-  uint64_t count_block_avx2(uint64_t stop) const;
 #endif
 
 #if defined(ENABLE_MULTIARCH_ARM_SVE)

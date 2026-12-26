@@ -232,18 +232,6 @@ ALWAYS_INLINE uint64_t Sieve::SIEVE_COUNT_PREFIX_DEFAULT(uint64_t stop) const
   return cnt;
 }
 
-#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
-
-/// Count 1 bits inside [0, stop]
-PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-ALWAYS_INLINE uint64_t Sieve::count_prefix_avx512(uint64_t stop) const
-{
-  SIEVE_COUNT_PREFIX_AVX512(stop);
-  return cnt;
-}
-
-#endif
-
 #if defined(ENABLE_MULTIARCH_AVX2)
 
 /// Count 1 bits inside [0, stop]
@@ -251,6 +239,18 @@ PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
 ALWAYS_INLINE uint64_t Sieve::count_prefix_avx2(uint64_t stop) const
 {
   SIEVE_COUNT_PREFIX_AVX2(stop);
+  return cnt;
+}
+
+#endif
+
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+
+/// Count 1 bits inside [0, stop]
+PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+ALWAYS_INLINE uint64_t Sieve::count_prefix_avx512(uint64_t stop) const
+{
+  SIEVE_COUNT_PREFIX_AVX512(stop);
   return cnt;
 }
 
