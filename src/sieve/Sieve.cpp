@@ -150,6 +150,7 @@ CountMethod Sieve::init_prefix_sums(int64_t leaves, uint64_t stop)
   if (leaves <= 0)
     return IS_COUNT_DEFAULT;
 
+  ASSERT(stop < segment_size());
   uint64_t leaf_dist = stop / leaves;
   uint64_t last = (stop / 30) >> counter_.log2_dist;
   uint32_t sum = 0;

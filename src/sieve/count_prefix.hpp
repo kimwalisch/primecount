@@ -36,6 +36,7 @@
 
 /// Count 1 bits inside [0, stop] using POPCNT64
 #define SIEVE_COUNT_PREFIX_POPCNT64(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t shift = counter_.log2_dist - 3; \
   uint64_t iters = 1ull << shift; \
@@ -91,6 +92,7 @@
 /// summed in 32-bit lanes, which are reduced only once.
 ///
 #define SIEVE_COUNT_PREFIX_ARM_NEON(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t shift = counter_.log2_dist - 3; \
   uint64_t iters = 1ull << shift; \
@@ -138,6 +140,7 @@
 /// summed in 32-bit lanes, which are reduced only once.
 ///
 #define SIEVE_COUNT_PREFIX_ARM_SVE(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t shift = counter_.log2_dist - 3; \
   uint64_t iters = 1ull << shift; \
@@ -184,6 +187,7 @@
 /// using vector compares.
 ///
 #define SIEVE_COUNT_PREFIX_AVX2(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t shift = counter_.log2_dist - 3; \
   uint64_t iters = 1ull << shift; \
@@ -243,6 +247,7 @@
 /// using vector compares.
 ///
 #define SIEVE_COUNT_PREFIX_AVX512(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t shift = counter_.log2_dist - 3; \
   uint64_t iters = 1ull << shift; \

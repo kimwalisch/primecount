@@ -35,6 +35,7 @@
 
 /// Count 1 bits inside [0, stop] using POPCNT64
 #define SIEVE_COUNT_BLOCK_POPCNT64(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t block = word / 8; \
   const uint64_t* sieve = &sieve_[block * 8]; \
@@ -58,6 +59,7 @@
 /// 8-bit lanes, which are reduced only once.
 ///
 #define SIEVE_COUNT_BLOCK_ARM_NEON(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t block = word / 8; \
   const uint64_t* sieve = &sieve_[block * 8]; \
@@ -90,6 +92,7 @@
 /// branches, which increase the register pressure.
 ///
 #define SIEVE_COUNT_BLOCK_ARM_SVE(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t block = word / 8; \
   uint64_t words = word % 8; \
@@ -118,6 +121,7 @@
 /// Their popcounts are summed in 8-bit lanes.
 ///
 #define SIEVE_COUNT_BLOCK_AVX2(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t block = word / 8; \
   const uint64_t* sieve = &sieve_[block * 8]; \
@@ -156,6 +160,7 @@
 /// Their popcounts (<= 64) are summed in 8-bit lanes.
 ///
 #define SIEVE_COUNT_BLOCK_AVX512(stop) \
+  ASSERT(stop < segment_size()); \
   uint64_t word = stop / 240; \
   uint64_t block = word / 8; \
   __m512i lanes = _mm512_setr_epi64(0, 1, 2, 3, 4, 5, 6, 7); \
