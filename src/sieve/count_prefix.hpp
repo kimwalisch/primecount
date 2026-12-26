@@ -224,7 +224,8 @@
 
 /// Count 1 bits inside [0, stop] using AVX512. The counters
 /// and the words of counter c are summed in 64-bit lanes,
-/// which are reduced only once.
+/// which are reduced only once. The bitmasks are computed
+/// using vector compares.
 ///
 #define SIEVE_COUNT_PREFIX_AVX512(stop) \
   uint64_t word = stop / 240; \
@@ -235,20 +236,20 @@
   uint64_t words = word - first; \
   const uint32_t* counter = &counter_.counter[c & ~7ull]; \
   const uint64_t* sieve = &sieve_[first]; \
-  __mmask8 counter_mask = (__mmask8) ((1u << (c & 7)) - 1); \
+  __m512i lanes = _mm512_setr_epi64(0, 1, 2, 3, 4, 5, 6, 7); \
+  __mmask8 counter_mask = _mm512_cmpgt_epi64_mask(_mm512_set1_epi64(c & 7), lanes); \
   __m256i counters = _mm256_loadu_si256((const __m256i*) counter); \
   __m512i vcnt = _mm512_maskz_cvtepu32_epi64(counter_mask, counters); \
+  __m512i vwords = _mm512_set1_epi64(words); \
   \
   /* Same loop as in SIEVE_COUNT_PREFIX_POPCNT64() */ \
   for (uint64_t i = 0; i < iters; i += 8) \
   { \
-    uint64_t n = min(words, 8); \
-    __mmask8 mask = (__mmask8) ((1u << n) - 1); \
-    words -= n; \
-    \
+    __mmask8 mask = _mm512_cmpgt_epi64_mask(vwords, lanes); \
     __m512i vec = _mm512_loadu_si512(&sieve[i]); \
     vec = _mm512_maskz_popcnt_epi64(mask, vec); \
     vcnt = _mm512_add_epi64(vcnt, vec); \
+    lanes = _mm512_add_epi64(lanes, _mm512_set1_epi64(8)); \
   } \
   \
   uint64_t cnt = counter_.prefix[c / 8]; \

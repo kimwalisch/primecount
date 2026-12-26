@@ -136,18 +136,20 @@
 
 /// AVX512 ///////////////////////////////////////////////////////////
 
-/// Count 1 bits inside [0, stop] using AVX512. The words of
-/// the block that precede the stop word are selected using
-/// a bitmask instead of a mask table.
+/// Count 1 bits inside [0, stop] using AVX512. The words that
+/// precede the stop word are selected using a vector compare.
+/// Their popcounts (<= 64) are summed in 8-bit lanes.
 ///
 #define SIEVE_COUNT_BLOCK_AVX512(stop) \
   uint64_t word = stop / 240; \
   uint64_t block = word / 8; \
-  __mmask8 mask = (__mmask8) ((1u << (word % 8)) - 1); \
+  __m512i lanes = _mm512_setr_epi64(0, 1, 2, 3, 4, 5, 6, 7); \
+  __mmask8 mask = _mm512_cmpgt_epi64_mask(_mm512_set1_epi64(word % 8), lanes); \
   __m512i vec = _mm512_loadu_si512(&sieve_[block * 8]); \
   vec = _mm512_maskz_popcnt_epi64(mask, vec); \
+  __m128i cnt8 = _mm512_cvtepi64_epi8(vec); \
   uint64_t cnt = counter_.prefix[block]; \
-  cnt += _mm512_reduce_add_epi64(vec); \
+  cnt += _mm_cvtsi128_si64(_mm_sad_epu8(cnt8, _mm_setzero_si128())); \
   cnt += _mm_popcnt_u64(sieve_[word] & unset_larger[stop % 240]);
 
 namespace primecount {
