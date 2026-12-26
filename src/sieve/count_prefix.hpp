@@ -103,7 +103,6 @@
   uint64x1_t stop_word = vld1_u64(&sieve_[word]); \
   uint64x1_t stop_mask = vld1_u64(&unset_larger[stop % 240]); \
   uint8x8_t stop_cnt = vcnt_u8(vreinterpret_u8_u64(vand_u64(stop_word, stop_mask))); \
-  \
   uint32x4_t counters0 = vandq_u32(vld1q_u32(&counter[0]), vld1q_u32(&counter_mask[0])); \
   uint32x4_t counters1 = vandq_u32(vld1q_u32(&counter[4]), vld1q_u32(&counter_mask[4])); \
   uint32x4_t vcnt = vaddq_u32(counters0, counters1); \
@@ -150,11 +149,10 @@
   __m256i counters = _mm256_loadu_si256((const __m256i*) counter); \
   __m256i masks = _mm256_loadu_si256((const __m256i*) counter_mask); \
   counters = _mm256_and_si256(counters, masks); \
-  __m128i sum = _mm_add_epi32(_mm256_castsi256_si128(counters), \
-                              _mm256_extracti128_si256(counters, 1)); \
+  __m128i sum = _mm_add_epi32(_mm256_castsi256_si128(counters), _mm256_extracti128_si256(counters, 1)); \
   sum = _mm_add_epi32(sum, _mm_unpackhi_epi64(sum, sum)); \
   sum = _mm_add_epi32(sum, _mm_shuffle_epi32(sum, _MM_SHUFFLE(2, 3, 0, 1))); \
-  uint32_t counter_cnt = _mm_cvtsi128_si32(sum); \
+  cnt += _mm_cvtsi128_si32(sum); \
   \
   /* Same loop as in SIEVE_COUNT_PREFIX_POPCNT64() */ \
   for (uint64_t i = 0; i < iters; i += 8) \
@@ -173,7 +171,6 @@
     cnt += _mm_popcnt_u64(sieve[i + 7] & mask[7]); \
   } \
   \
-  cnt += counter_cnt; \
   cnt += _mm_popcnt_u64(sieve_[word] & unset_larger[stop % 240]);
 
 /// AVX512 ///////////////////////////////////////////////////////////
