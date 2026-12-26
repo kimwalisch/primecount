@@ -49,7 +49,10 @@ check_cxx_source_compiles("
         __m256i offsets32 = _mm256_cvtepu8_epi32(_mm_loadl_epi64((const __m128i*) offsets));
         __m256i indexes = _mm256_sub_epi32(_mm256_set1_epi32(7), offsets32);
         _mm256_storeu_si256((__m256i*) m_indexes, indexes);
-        return _mm_popcnt_u32(mask);
+
+        // Like the AVX512 check we use _mm_popcnt_u64() which
+        // does not exist on 32-bit x86, where we disable AVX2.
+        return (uint32_t) _mm_popcnt_u64(mask);
     }
 
     int main()
