@@ -178,8 +178,10 @@
 
 /// AVX2 /////////////////////////////////////////////////////////////
 
-/// Count 1 bits inside [0, stop] using POPCNT,
-/// the 8 counters are summed using AVX2.
+/// Count 1 bits inside [0, stop] using AVX2. The counters
+/// and the words of counter c are summed in 32-bit lanes,
+/// which are reduced only once. The bitmasks are computed
+/// using vector compares.
 ///
 #define SIEVE_COUNT_PREFIX_AVX2(stop) \
   uint64_t word = stop / 240; \
@@ -189,35 +191,48 @@
   uint64_t first = c << shift; \
   uint64_t words = word - first; \
   const uint32_t* counter = &counter_.counter[c & ~7ull]; \
-  const uint32_t* counter_mask = &first_counters[8 - (c & 7)]; \
   const uint64_t* sieve = &sieve_[first]; \
-  uint64_t cnt = counter_.prefix[c / 8]; \
-  \
+  __m256i low_mask = _mm256_set1_epi8(0xf); \
+  __m256i lookup = _mm256_setr_epi8( \
+    0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, \
+    0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4); \
+  __m256i lanes32 = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7); \
+  __m256i counter_mask = _mm256_cmpgt_epi32(_mm256_set1_epi32(c & 7), lanes32); \
   __m256i counters = _mm256_loadu_si256((const __m256i*) counter); \
-  __m256i masks = _mm256_loadu_si256((const __m256i*) counter_mask); \
-  counters = _mm256_and_si256(counters, masks); \
-  __m128i sum = _mm_add_epi32(_mm256_castsi256_si128(counters), _mm256_extracti128_si256(counters, 1)); \
-  sum = _mm_add_epi32(sum, _mm_unpackhi_epi64(sum, sum)); \
-  sum = _mm_add_epi32(sum, _mm_shuffle_epi32(sum, _MM_SHUFFLE(2, 3, 0, 1))); \
-  cnt += _mm_cvtsi128_si32(sum); \
+  __m256i vcnt = _mm256_and_si256(counters, counter_mask); \
+  __m256i vwords = _mm256_set1_epi64x(words); \
+  __m256i lanes0 = _mm256_setr_epi64x(0, 1, 2, 3); \
+  __m256i lanes1 = _mm256_setr_epi64x(4, 5, 6, 7); \
   \
   /* Same loop as in SIEVE_COUNT_PREFIX_POPCNT64() */ \
   for (uint64_t i = 0; i < iters; i += 8) \
   { \
-    uint64_t n = min(words, 8); \
-    const uint64_t* mask = &first_words[8 - n]; \
-    words -= n; \
+    __m256i mask0 = _mm256_cmpgt_epi64(vwords, lanes0); \
+    __m256i mask1 = _mm256_cmpgt_epi64(vwords, lanes1); \
+    __m256i vec0 = _mm256_loadu_si256((const __m256i*) &sieve[i]); \
+    __m256i vec1 = _mm256_loadu_si256((const __m256i*) &sieve[i + 4]); \
     \
-    cnt += _mm_popcnt_u64(sieve[i + 0] & mask[0]); \
-    cnt += _mm_popcnt_u64(sieve[i + 1] & mask[1]); \
-    cnt += _mm_popcnt_u64(sieve[i + 2] & mask[2]); \
-    cnt += _mm_popcnt_u64(sieve[i + 3] & mask[3]); \
-    cnt += _mm_popcnt_u64(sieve[i + 4] & mask[4]); \
-    cnt += _mm_popcnt_u64(sieve[i + 5] & mask[5]); \
-    cnt += _mm_popcnt_u64(sieve[i + 6] & mask[6]); \
-    cnt += _mm_popcnt_u64(sieve[i + 7] & mask[7]); \
+    /* Count the 1 bits of each byte using 4-bit lookup tables */ \
+    vec0 = _mm256_and_si256(vec0, mask0); \
+    __m256i low0 = _mm256_and_si256(vec0, low_mask); \
+    __m256i high0 = _mm256_and_si256(_mm256_srli_epi16(vec0, 4), low_mask); \
+    __m256i cnt0 = _mm256_add_epi8(_mm256_shuffle_epi8(lookup, low0), _mm256_shuffle_epi8(lookup, high0)); \
+    vec1 = _mm256_and_si256(vec1, mask1); \
+    __m256i low1 = _mm256_and_si256(vec1, low_mask); \
+    __m256i high1 = _mm256_and_si256(_mm256_srli_epi16(vec1, 4), low_mask); \
+    __m256i cnt1 = _mm256_add_epi8(_mm256_shuffle_epi8(lookup, low1), _mm256_shuffle_epi8(lookup, high1)); \
+    \
+    __m256i cnt8 = _mm256_add_epi8(cnt0, cnt1); \
+    vcnt = _mm256_add_epi32(vcnt, _mm256_sad_epu8(cnt8, _mm256_setzero_si256())); \
+    lanes0 = _mm256_add_epi64(lanes0, _mm256_set1_epi64x(8)); \
+    lanes1 = _mm256_add_epi64(lanes1, _mm256_set1_epi64x(8)); \
   } \
   \
+  __m128i sum = _mm_add_epi32(_mm256_castsi256_si128(vcnt), _mm256_extracti128_si256(vcnt, 1)); \
+  sum = _mm_add_epi32(sum, _mm_unpackhi_epi64(sum, sum)); \
+  sum = _mm_add_epi32(sum, _mm_shuffle_epi32(sum, _MM_SHUFFLE(2, 3, 0, 1))); \
+  uint64_t cnt = counter_.prefix[c / 8]; \
+  cnt += _mm_cvtsi128_si32(sum); \
   cnt += _mm_popcnt_u64(sieve_[word] & unset_larger[stop % 240]);
 
 /// AVX512 ///////////////////////////////////////////////////////////

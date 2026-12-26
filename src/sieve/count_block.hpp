@@ -113,25 +113,40 @@
 
 /// AVX2 /////////////////////////////////////////////////////////////
 
-/// Count 1 bits inside [0, stop] using POPCNT. Unlike
-/// popcnt64(), _mm_popcnt_u64() never checks at runtime
-/// whether the CPU supports the POPCNT instruction.
+/// Count 1 bits inside [0, stop] using AVX2. The words that
+/// precede the stop word are selected using vector compares.
+/// Their popcounts are summed in 8-bit lanes.
 ///
 #define SIEVE_COUNT_BLOCK_AVX2(stop) \
   uint64_t word = stop / 240; \
   uint64_t block = word / 8; \
   const uint64_t* sieve = &sieve_[block * 8]; \
-  const uint64_t* mask = &first_words[8 - word % 8]; \
-  uint64_t cnt = counter_.prefix[block]; \
+  __m256i low_mask = _mm256_set1_epi8(0xf); \
+  __m256i lookup = _mm256_setr_epi8( \
+    0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, \
+    0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4); \
+  __m256i vword = _mm256_set1_epi64x(word % 8); \
+  __m256i mask0 = _mm256_cmpgt_epi64(vword, _mm256_setr_epi64x(0, 1, 2, 3)); \
+  __m256i mask1 = _mm256_cmpgt_epi64(vword, _mm256_setr_epi64x(4, 5, 6, 7)); \
+  __m256i vec0 = _mm256_loadu_si256((const __m256i*) &sieve[0]); \
+  __m256i vec1 = _mm256_loadu_si256((const __m256i*) &sieve[4]); \
   \
-  cnt += _mm_popcnt_u64(sieve[0] & mask[0]); \
-  cnt += _mm_popcnt_u64(sieve[1] & mask[1]); \
-  cnt += _mm_popcnt_u64(sieve[2] & mask[2]); \
-  cnt += _mm_popcnt_u64(sieve[3] & mask[3]); \
-  cnt += _mm_popcnt_u64(sieve[4] & mask[4]); \
-  cnt += _mm_popcnt_u64(sieve[5] & mask[5]); \
-  cnt += _mm_popcnt_u64(sieve[6] & mask[6]); \
-  cnt += _mm_popcnt_u64(sieve[7] & mask[7]); \
+  /* Count the 1 bits of each byte using 4-bit lookup tables */ \
+  vec0 = _mm256_and_si256(vec0, mask0); \
+  __m256i low0 = _mm256_and_si256(vec0, low_mask); \
+  __m256i high0 = _mm256_and_si256(_mm256_srli_epi16(vec0, 4), low_mask); \
+  __m256i cnt0 = _mm256_add_epi8(_mm256_shuffle_epi8(lookup, low0), _mm256_shuffle_epi8(lookup, high0)); \
+  vec1 = _mm256_and_si256(vec1, mask1); \
+  __m256i low1 = _mm256_and_si256(vec1, low_mask); \
+  __m256i high1 = _mm256_and_si256(_mm256_srli_epi16(vec1, 4), low_mask); \
+  __m256i cnt1 = _mm256_add_epi8(_mm256_shuffle_epi8(lookup, low1), _mm256_shuffle_epi8(lookup, high1)); \
+  \
+  __m256i vcnt = _mm256_add_epi8(cnt0, cnt1); \
+  vcnt = _mm256_sad_epu8(vcnt, _mm256_setzero_si256()); \
+  __m128i sum = _mm_add_epi64(_mm256_castsi256_si128(vcnt), _mm256_extracti128_si256(vcnt, 1)); \
+  sum = _mm_add_epi64(sum, _mm_unpackhi_epi64(sum, sum)); \
+  uint64_t cnt = counter_.prefix[block]; \
+  cnt += _mm_cvtsi128_si64(sum); \
   cnt += _mm_popcnt_u64(sieve_[word] & unset_larger[stop % 240]);
 
 /// AVX512 ///////////////////////////////////////////////////////////
