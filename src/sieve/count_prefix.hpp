@@ -129,6 +129,53 @@
   \
   uint64_t cnt = counter_.prefix[c / 8] + vaddvq_u32(vcnt);
 
+/// ARM SVE //////////////////////////////////////////////////////////
+
+/// Count 1 bits inside [0, stop] using ARM SVE. The counters
+/// that precede c and the words that precede the stop word
+/// are selected using predicates instead of mask tables. The
+/// counters, the words of counter c and the stop word are
+/// summed in 32-bit lanes, which are reduced only once.
+///
+#define SIEVE_COUNT_PREFIX_ARM_SVE(stop) \
+  uint64_t word = stop / 240; \
+  uint64_t shift = counter_.log2_dist - 3; \
+  uint64_t iters = 1ull << shift; \
+  uint64_t c = word >> shift; \
+  uint64_t first = c << shift; \
+  uint64_t words = word - first; \
+  uint64_t lanes = svcntd(); \
+  const uint32_t* counter = &counter_.counter[c & ~7ull]; \
+  const uint64_t* sieve = &sieve_[first]; \
+  svbool_t all = svptrue_b32(); \
+  svbool_t first_lane = svptrue_pat_b64(SV_VL1); \
+  svuint64_t stop_word = svld1_u64(first_lane, &sieve_[word]); \
+  svuint64_t stop_mask = svld1_u64(first_lane, &unset_larger[stop % 240]); \
+  svuint64_t stop_bits = svand_u64_x(all, stop_word, stop_mask); \
+  svuint32_t counters0 = svld1_u32(svwhilelt_b32(uint64_t(0), c & 7), counter); \
+  svuint32_t counters1 = svld1_vnum_u32(svwhilelt_b32(lanes * 2, c & 7), counter, 1); \
+  svuint32_t vcnt = svadd_u32_x(all, counters0, counters1); \
+  vcnt = svadd_u32_x(all, vcnt, svcnt_u32_x(all, svreinterpret_u32_u64(stop_bits))); \
+  \
+  /* Same loop as in SIEVE_COUNT_PREFIX_POPCNT64(), */ \
+  /* 128-bit SVE counts 8 words per iteration */ \
+  for (uint64_t i = 0; i < iters; i += lanes * 4) \
+  { \
+    svuint64_t vec0 = svld1_u64(svwhilelt_b64(i, words), &sieve[i]); \
+    svuint64_t vec1 = svld1_vnum_u64(svwhilelt_b64(i + lanes, words), &sieve[i], 1); \
+    svuint64_t vec2 = svld1_vnum_u64(svwhilelt_b64(i + lanes * 2, words), &sieve[i], 2); \
+    svuint64_t vec3 = svld1_vnum_u64(svwhilelt_b64(i + lanes * 3, words), &sieve[i], 3); \
+    svuint32_t cnt0 = svcnt_u32_x(all, svreinterpret_u32_u64(vec0)); \
+    svuint32_t cnt1 = svcnt_u32_x(all, svreinterpret_u32_u64(vec1)); \
+    svuint32_t cnt2 = svcnt_u32_x(all, svreinterpret_u32_u64(vec2)); \
+    svuint32_t cnt3 = svcnt_u32_x(all, svreinterpret_u32_u64(vec3)); \
+    svuint32_t cnt01 = svadd_u32_x(all, cnt0, cnt1); \
+    svuint32_t cnt23 = svadd_u32_x(all, cnt2, cnt3); \
+    vcnt = svadd_u32_x(all, vcnt, svadd_u32_x(all, cnt01, cnt23)); \
+  } \
+  \
+  uint64_t cnt = counter_.prefix[c / 8] + svaddv_u32(all, vcnt);
+
 /// AVX2 /////////////////////////////////////////////////////////////
 
 /// Count 1 bits inside [0, stop] using POPCNT,
@@ -251,6 +298,18 @@ PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
 ALWAYS_INLINE uint64_t Sieve::count_prefix_avx512(uint64_t stop) const
 {
   SIEVE_COUNT_PREFIX_AVX512(stop);
+  return cnt;
+}
+
+#endif
+
+#if defined(ENABLE_MULTIARCH_ARM_SVE)
+
+/// Count 1 bits inside [0, stop]
+PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
+ALWAYS_INLINE uint64_t Sieve::count_prefix_arm_sve(uint64_t stop) const
+{
+  SIEVE_COUNT_PREFIX_ARM_SVE(stop);
   return cnt;
 }
 

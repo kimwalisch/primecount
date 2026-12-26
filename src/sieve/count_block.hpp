@@ -80,6 +80,37 @@
   vcnt = vaddq_u8(vcnt, vcombine_u8(stop_cnt, vdup_n_u8(0))); \
   uint64_t cnt = counter_.prefix[block] + vaddlvq_u8(vcnt);
 
+/// ARM SVE //////////////////////////////////////////////////////////
+
+/// Count 1 bits inside [0, stop] using ARM SVE. The words of
+/// the block that precede the stop word are selected using
+/// predicates. 128-bit SVE needs 4 vectors, with wider SVE the
+/// predicates of the vectors beyond the block are all false.
+/// This is faster in D(x) than skipping these vectors using
+/// branches, which increase the register pressure.
+///
+#define SIEVE_COUNT_BLOCK_ARM_SVE(stop) \
+  uint64_t word = stop / 240; \
+  uint64_t block = word / 8; \
+  uint64_t words = word % 8; \
+  uint64_t lanes = svcntd(); \
+  const uint64_t* sieve = &sieve_[block * 8]; \
+  svbool_t all = svptrue_b64(); \
+  svbool_t first = svptrue_pat_b64(SV_VL1); \
+  svuint64_t stop_word = svld1_u64(first, &sieve_[word]); \
+  svuint64_t stop_mask = svld1_u64(first, &unset_larger[stop % 240]); \
+  svuint64_t stop_bits = svand_u64_x(all, stop_word, stop_mask); \
+  \
+  svuint64_t vec0 = svld1_u64(svwhilelt_b64(uint64_t(0), words), sieve); \
+  svuint64_t vec1 = svld1_vnum_u64(svwhilelt_b64(lanes, words), sieve, 1); \
+  svuint64_t vec2 = svld1_vnum_u64(svwhilelt_b64(lanes * 2, words), sieve, 2); \
+  svuint64_t vec3 = svld1_vnum_u64(svwhilelt_b64(lanes * 3, words), sieve, 3); \
+  svuint64_t cnt01 = svadd_u64_x(all, svcnt_u64_x(all, vec0), svcnt_u64_x(all, vec1)); \
+  svuint64_t cnt23 = svadd_u64_x(all, svcnt_u64_x(all, vec2), svcnt_u64_x(all, vec3)); \
+  svuint64_t vcnt = svadd_u64_x(all, svcnt_u64_x(all, stop_bits), cnt01); \
+  vcnt = svadd_u64_x(all, vcnt, cnt23); \
+  uint64_t cnt = counter_.prefix[block] + svaddv_u64(all, vcnt);
+
 /// AVX2 /////////////////////////////////////////////////////////////
 
 /// Count 1 bits inside [0, stop] using POPCNT. Unlike
@@ -162,6 +193,18 @@ PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
 ALWAYS_INLINE uint64_t Sieve::count_block_avx512(uint64_t stop) const
 {
   SIEVE_COUNT_BLOCK_AVX512(stop);
+  return cnt;
+}
+
+#endif
+
+#if defined(ENABLE_MULTIARCH_ARM_SVE)
+
+/// Count 1 bits inside [0, stop]
+PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
+ALWAYS_INLINE uint64_t Sieve::count_block_arm_sve(uint64_t stop) const
+{
+  SIEVE_COUNT_BLOCK_ARM_SVE(stop);
   return cnt;
 }
 

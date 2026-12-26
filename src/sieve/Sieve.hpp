@@ -135,6 +135,14 @@ public:
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ENTRY("+sve")
   uint64_t count_arm_sve(uint64_t start, uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
+  uint64_t count_prefix_arm_sve(uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
+  uint64_t count_block_arm_sve(uint64_t stop) const;
 #endif
 
 private:
