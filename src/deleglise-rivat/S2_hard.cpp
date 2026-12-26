@@ -144,7 +144,7 @@ T S2_hard_thread(T x,
       T xp = x / prime;
       int64_t divisor = max(low1, y);
       int64_t xp_low = min(fast_div(xp, divisor), y);
-      int64_t xp_high = min(fast_div(xp, high), y);
+      int64_t xp_high = min(fast_div(xp, high), xp_low);
       int64_t l = pi[xp_low];
       int64_t min_hard = max(xp_high, prime);
 
