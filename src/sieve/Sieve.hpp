@@ -184,9 +184,12 @@ private:
 
 } // namespace
 
-// These forced inline Sieve::count(stop) methods
-// must be defined in a header file that is
-// visible to all translation units that use them.
+// These forced inline Sieve::count(stop),
+// count_block() and count_prefix() methods must
+// be defined in header files that are visible to
+// all translation units that use them.
 #include "count_stop.hpp"
+#include "count_block.hpp"
+#include "count_prefix.hpp"
 
 #endif

@@ -1,0 +1,172 @@
+///
+/// @file  count_block.hpp
+/// @brief Highly optimized methods to count the number of 1 bits
+///        in the sieve array in the special leaves algorithm
+///        (used in the combinatorial prime counting algorithms
+///        e.g. Lagarias-Miller-Odlyzko, Deleglise-Rivat, Gourdon).
+///
+///        The Sieve::count_block(stop) methods defined in this file
+///        use the prefix sums of init_prefix_sums(), one per 64-byte
+///        block. These methods are called very frequently. Therefore,
+///        they have all been annotated using ALWAYS_INLINE.
+///
+///        In-depth description of this algorithm:
+///        https://github.com/kimwalisch/primecount/blob/master/doc/Hard-Special-Leaves.pdf
+///
+/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+///
+/// This file is distributed under the BSD License. See the COPYING
+/// file in the top level directory.
+///
+
+#ifndef COUNT_BLOCK_HPP
+#define COUNT_BLOCK_HPP
+
+#include "Sieve.hpp"
+#include "count_simd.hpp"
+
+#include <cpu_arch_macros.hpp>
+#include <macros.hpp>
+#include <popcnt.hpp>
+
+#include <stdint.h>
+
+/// POPCNT64 /////////////////////////////////////////////////////////
+
+/// Count 1 bits inside [0, stop] using POPCNT64
+#define SIEVE_COUNT_BLOCK_POPCNT64(stop) \
+  uint64_t word = stop / 240; \
+  uint64_t block = word / 8; \
+  const uint64_t* sieve = &sieve_[block * 8]; \
+  const uint64_t* mask = &first_words[8 - word % 8]; \
+  uint64_t cnt = counter_.prefix[block]; \
+  \
+  cnt += popcnt64(sieve[0] & mask[0]); \
+  cnt += popcnt64(sieve[1] & mask[1]); \
+  cnt += popcnt64(sieve[2] & mask[2]); \
+  cnt += popcnt64(sieve[3] & mask[3]); \
+  cnt += popcnt64(sieve[4] & mask[4]); \
+  cnt += popcnt64(sieve[5] & mask[5]); \
+  cnt += popcnt64(sieve[6] & mask[6]); \
+  cnt += popcnt64(sieve[7] & mask[7]); \
+  cnt += popcnt64(sieve_[word] & unset_larger[stop % 240]);
+
+/// ARM NEON /////////////////////////////////////////////////////////
+
+/// Count 1 bits inside [0, stop] using ARM NEON. The 1 bits
+/// of the block's words and of the stop word are summed in
+/// 8-bit lanes, which are reduced only once.
+///
+#define SIEVE_COUNT_BLOCK_ARM_NEON(stop) \
+  uint64_t word = stop / 240; \
+  uint64_t block = word / 8; \
+  const uint64_t* sieve = &sieve_[block * 8]; \
+  const uint64_t* mask = &first_words[8 - word % 8]; \
+  uint64x1_t stop_word = vld1_u64(&sieve_[word]); \
+  uint64x1_t stop_mask = vld1_u64(&unset_larger[stop % 240]); \
+  uint8x8_t stop_cnt = vcnt_u8(vreinterpret_u8_u64(vand_u64(stop_word, stop_mask))); \
+  \
+  uint64x2_t vec0 = vandq_u64(vld1q_u64(&sieve[0]), vld1q_u64(&mask[0])); \
+  uint64x2_t vec1 = vandq_u64(vld1q_u64(&sieve[2]), vld1q_u64(&mask[2])); \
+  uint64x2_t vec2 = vandq_u64(vld1q_u64(&sieve[4]), vld1q_u64(&mask[4])); \
+  uint64x2_t vec3 = vandq_u64(vld1q_u64(&sieve[6]), vld1q_u64(&mask[6])); \
+  uint8x16_t cnt0 = vcntq_u8(vreinterpretq_u8_u64(vec0)); \
+  uint8x16_t cnt1 = vcntq_u8(vreinterpretq_u8_u64(vec1)); \
+  uint8x16_t cnt2 = vcntq_u8(vreinterpretq_u8_u64(vec2)); \
+  uint8x16_t cnt3 = vcntq_u8(vreinterpretq_u8_u64(vec3)); \
+  \
+  /* Each 8-bit lane is <= 40, hence it cannot overflow */ \
+  uint8x16_t vcnt = vaddq_u8(vaddq_u8(cnt0, cnt1), vaddq_u8(cnt2, cnt3)); \
+  vcnt = vaddq_u8(vcnt, vcombine_u8(stop_cnt, vdup_n_u8(0))); \
+  uint64_t cnt = counter_.prefix[block] + vaddlvq_u8(vcnt);
+
+/// AVX2 /////////////////////////////////////////////////////////////
+
+/// Count 1 bits inside [0, stop] using POPCNT. Unlike
+/// popcnt64(), _mm_popcnt_u64() never checks at runtime
+/// whether the CPU supports the POPCNT instruction.
+///
+#define SIEVE_COUNT_BLOCK_AVX2(stop) \
+  uint64_t word = stop / 240; \
+  uint64_t block = word / 8; \
+  const uint64_t* sieve = &sieve_[block * 8]; \
+  const uint64_t* mask = &first_words[8 - word % 8]; \
+  uint64_t cnt = counter_.prefix[block]; \
+  \
+  cnt += _mm_popcnt_u64(sieve[0] & mask[0]); \
+  cnt += _mm_popcnt_u64(sieve[1] & mask[1]); \
+  cnt += _mm_popcnt_u64(sieve[2] & mask[2]); \
+  cnt += _mm_popcnt_u64(sieve[3] & mask[3]); \
+  cnt += _mm_popcnt_u64(sieve[4] & mask[4]); \
+  cnt += _mm_popcnt_u64(sieve[5] & mask[5]); \
+  cnt += _mm_popcnt_u64(sieve[6] & mask[6]); \
+  cnt += _mm_popcnt_u64(sieve[7] & mask[7]); \
+  cnt += _mm_popcnt_u64(sieve_[word] & unset_larger[stop % 240]);
+
+/// AVX512 ///////////////////////////////////////////////////////////
+
+/// Count 1 bits inside [0, stop] using AVX512. The words of
+/// the block that precede the stop word are selected using
+/// a bitmask instead of a mask table.
+///
+#define SIEVE_COUNT_BLOCK_AVX512(stop) \
+  uint64_t word = stop / 240; \
+  uint64_t block = word / 8; \
+  __mmask8 mask = (__mmask8) ((1u << (word % 8)) - 1); \
+  __m512i vec = _mm512_loadu_si512(&sieve_[block * 8]); \
+  vec = _mm512_maskz_popcnt_epi64(mask, vec); \
+  uint64_t cnt = counter_.prefix[block]; \
+  cnt += _mm512_reduce_add_epi64(vec); \
+  cnt += _mm_popcnt_u64(sieve_[word] & unset_larger[stop % 240]);
+
+namespace primecount {
+
+/// Count 1 bits inside [0, stop] using the prefix sums of
+/// init_prefix_sums(), one per 64-byte block. The result is
+/// the sum of: prefix[block] (the 1 bits of all previous
+/// blocks), the words of the block that precede the stop
+/// word and the bits <= stop of the stop word. We always
+/// count all 8 words of the block using masks, as a loop
+/// over word % 8 words would cause branch mispredictions.
+/// Use the fastest algorithm supported by the compiler
+/// flags without runtime CPUID checks.
+///
+ALWAYS_INLINE uint64_t Sieve::count_block(uint64_t stop) const
+{
+  return SIEVE_COUNT_BLOCK_DEFAULT(stop);
+}
+
+/// Count 1 bits inside [0, stop]
+ALWAYS_INLINE uint64_t Sieve::SIEVE_COUNT_BLOCK_DEFAULT(uint64_t stop) const
+{
+  SIEVE_COUNT_BLOCK_KERNEL_DEFAULT(stop);
+  return cnt;
+}
+
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+
+/// Count 1 bits inside [0, stop]
+PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+ALWAYS_INLINE uint64_t Sieve::count_block_avx512(uint64_t stop) const
+{
+  SIEVE_COUNT_BLOCK_AVX512(stop);
+  return cnt;
+}
+
+#endif
+
+#if defined(ENABLE_MULTIARCH_AVX2)
+
+/// Count 1 bits inside [0, stop]
+PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+ALWAYS_INLINE uint64_t Sieve::count_block_avx2(uint64_t stop) const
+{
+  SIEVE_COUNT_BLOCK_AVX2(stop);
+  return cnt;
+}
+
+#endif
+
+} // namespace
+
+#endif
