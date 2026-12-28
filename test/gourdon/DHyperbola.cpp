@@ -26,6 +26,7 @@
 
 #include <stdint.h>
 #include <iostream>
+#include <cmath>
 #include <cstdlib>
 
 using namespace primecount;
@@ -133,7 +134,7 @@ void check_segments(const Input& input, int64_t size,
     int64_t high = min(low + size, stop);
     int64_t phi = reference.phi[low];
     int64_t max_m = input.y;
-    Sieve sieve(low, size, b);
+    Sieve sieve(low, size, b, std::sqrt(low));
     sieve.pre_sieve(primes, b - 1, low, high);
     sieve.init_counter(low, high);
 

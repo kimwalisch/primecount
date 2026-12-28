@@ -25,7 +25,9 @@
     defined(ENABLE_MULTIARCH_ARM_SVE)
   #include <arm_sve.h>
 #elif defined(ENABLE_AVX512_VPOPCNT) || \
-      defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+      defined(ENABLE_MULTIARCH_AVX512_VPOPCNT) || \
+      defined(ENABLE_AVX2) || \
+      defined(ENABLE_MULTIARCH_AVX2)
   #include <immintrin.h>
 #endif
 
@@ -33,20 +35,40 @@
 #if defined(ENABLE_AVX512_VPOPCNT)
   #define SIEVE_COUNT_DEFAULT count_avx512
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_AVX512
-  #define DEFAULT_BYTES_PER_COUNT_INSTRUCTION sizeof(__m512i)
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_avx512
+  #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_AVX512
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_avx512
+  #define SIEVE_COUNT_PREFIX_KERNEL_DEFAULT SIEVE_COUNT_PREFIX_AVX512
+#elif defined(ENABLE_AVX2)
+  #define SIEVE_COUNT_DEFAULT count_avx2
+  #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_AVX2
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_avx2
+  #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_AVX2
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_avx2
+  #define SIEVE_COUNT_PREFIX_KERNEL_DEFAULT SIEVE_COUNT_PREFIX_AVX2
 #elif defined(ENABLE_ARM_SVE)
+  #include <arm_neon.h>
   #define SIEVE_COUNT_DEFAULT count_arm_sve
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_ARM_SVE
-  #define DEFAULT_BYTES_PER_COUNT_INSTRUCTION (sizeof(uint64_t) * svcntd())
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_arm_sve
+  #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_ARM_SVE
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_arm_sve
+  #define SIEVE_COUNT_PREFIX_KERNEL_DEFAULT SIEVE_COUNT_PREFIX_ARM_SVE
 #elif defined(ENABLE_ARM_NEON)
   #include <arm_neon.h>
   #define SIEVE_COUNT_DEFAULT count_arm_neon
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_ARM_NEON
-  #define DEFAULT_BYTES_PER_COUNT_INSTRUCTION (sizeof(uint64_t) * 2)
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_arm_neon
+  #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_ARM_NEON
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_arm_neon
+  #define SIEVE_COUNT_PREFIX_KERNEL_DEFAULT SIEVE_COUNT_PREFIX_ARM_NEON
 #else
   #define SIEVE_COUNT_DEFAULT count_popcnt64
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_POPCNT64
-  #define DEFAULT_BYTES_PER_COUNT_INSTRUCTION sizeof(uint64_t)
+  #define SIEVE_COUNT_BLOCK_DEFAULT count_block_popcnt64
+  #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_POPCNT64
+  #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_popcnt64
+  #define SIEVE_COUNT_PREFIX_KERNEL_DEFAULT SIEVE_COUNT_PREFIX_POPCNT64
 #endif
 
 /// POPCNT64 /////////////////////////////////////////////////////////
@@ -169,6 +191,36 @@
   vcnt = svadd_u64_x(svptrue_b64(), vcnt, vec); \
   vcnt = svadd_u64_x(svptrue_b64(), vcnt, bounds); \
   uint64_t cnt = svaddv_u64(svptrue_b64(), vcnt);
+
+/// AVX2 /////////////////////////////////////////////////////////////
+
+/// Count 1 bits inside [start, stop] using POPCNT. Unlike
+/// popcnt64(), _mm_popcnt_u64() never checks at runtime
+/// whether the CPU supports the POPCNT instruction.
+///
+#define SIEVE_COUNT_AVX2(start, stop) \
+  ASSERT(start <= stop); \
+  ASSERT(stop - start < segment_size()); \
+  uint64_t start_idx = start / 240; \
+  uint64_t stop_idx = stop / 240; \
+  uint64_t m1 = unset_smaller[start % 240]; \
+  uint64_t m2 = unset_larger[stop % 240]; \
+  \
+  /* Branchfree bitmask calculation: */ \
+  /* if (start_idx == stop_idx) m1 = m1 & m2; */ \
+  /* if (start_idx == stop_idx) m2 = 0; */ \
+  CONDITIONAL_MOVE(start_idx == stop_idx, m1, m1 & m2); \
+  CONDITIONAL_MOVE(start_idx == stop_idx, m2, 0); \
+  \
+  const uint64_t* sieve = sieve_.data(); \
+  uint64_t start_bits = sieve[start_idx] & m1; \
+  uint64_t stop_bits = sieve[stop_idx] & m2; \
+  uint64_t cnt = _mm_popcnt_u64(start_bits); \
+  cnt += _mm_popcnt_u64(stop_bits); \
+  \
+  NO_UNROLL_LOOP \
+  for (uint64_t i = start_idx + 1; i < stop_idx; i++) \
+    cnt += _mm_popcnt_u64(sieve[i]);
 
 /// AVX512 ///////////////////////////////////////////////////////////
 

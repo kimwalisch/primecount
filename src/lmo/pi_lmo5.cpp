@@ -24,6 +24,8 @@
 ///
 
 #include <primecount-internal.hpp>
+#include <macros.hpp>
+#include <BaseFactorTable.hpp>
 #include <sieve/Sieve.hpp>
 #include <generate_primes.hpp>
 #include <min.hpp>
@@ -40,6 +42,114 @@
 using namespace primecount;
 
 namespace {
+
+/// Compute the contribution of the special leaves that
+/// are composed of a prime and a square free number.
+///
+NOINLINE int64_t S2_pm(int64_t x,
+                       int64_t prime,
+                       int64_t low,
+                       int64_t phi_b,
+                       int64_t min_m,
+                       int64_t max_m,
+                       CountMethod count_method,
+                       const Vector<uint32_t>& lpf,
+                       const Vector<int8_t>& mu,
+                       Sieve& sieve)
+{
+  int64_t sum = 0;
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      if (mu[m] != 0 && lpf[m] > prime)
+      {
+        int64_t xpm = x / (prime * m);
+        int64_t count = sieve.count_block(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        sum -= mu[m] * phi_xpm;
+      }
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      if (mu[m] != 0 && lpf[m] > prime)
+      {
+        int64_t xpm = x / (prime * m);
+        int64_t count = sieve.count_prefix(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        sum -= mu[m] * phi_xpm;
+      }
+    }
+  }
+  else
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      if (mu[m] != 0 && lpf[m] > prime)
+      {
+        int64_t xpm = x / (prime * m);
+        int64_t count = sieve.count(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        sum -= mu[m] * phi_xpm;
+      }
+    }
+  }
+
+  return sum;
+}
+
+/// Compute the contribution of the special leaves
+/// that are composed of 2 primes.
+///
+NOINLINE int64_t S2_pq(int64_t x,
+                       int64_t prime,
+                       int64_t low,
+                       int64_t phi_b,
+                       int64_t l,
+                       int64_t min_m,
+                       CountMethod count_method,
+                       const Vector<uint32_t>& primes,
+                       Sieve& sieve)
+{
+  int64_t sum = 0;
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = x / (prime * primes[l]);
+      int64_t count = sieve.count_block(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = x / (prime * primes[l]);
+      int64_t count = sieve.count_prefix(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = x / (prime * primes[l]);
+      int64_t count = sieve.count(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+
+  return sum;
+}
 
 /// Calculate the contribution of the special leaves
 int64_t S2(int64_t x,
@@ -65,7 +175,8 @@ int64_t S2(int64_t x,
   int64_t segment_size = isqrt(limit);
   segment_size = Sieve::align_segment_size(segment_size);
 
-  Sieve sieve(low, segment_size, primes.size());
+  double leaf_dist = Sieve::get_leaf_dist(x, low, primes.back(), segment_size);
+  Sieve sieve(low, segment_size, primes.size(), leaf_dist);
   Vector<int64_t> phi(primes.size());
   std::fill(phi.begin(), phi.end(), 0);
 
@@ -98,17 +209,13 @@ int64_t S2(int64_t x,
       if (prime >= max_m)
         goto next_segment;
 
-      for (int64_t m = max_m; m > min_m; m--)
-      {
-        if (mu[m] != 0 && lpf[m] > prime)
-        {
-          int64_t xpm = x / (prime * m);
-          int64_t count = sieve.count(xpm - low);
-          int64_t phi_xpm = phi[b] + count;
-          s2 -= mu[m] * phi_xpm;
-        }
-      }
+      int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
+      int64_t min_index = BaseFactorTable::to_index(min_m);
+      int64_t max_index = BaseFactorTable::to_index(max_m);
+      int64_t leaves = (max_index - min_index) / 2;
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
 
+      s2 += S2_pm(x, prime, low, phi[b], min_m, max_m, count_method, lpf, mu, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }
@@ -126,14 +233,11 @@ int64_t S2(int64_t x,
       if (prime >= primes[l])
         goto next_segment;
 
-      for (; primes[l] > min_m; l--)
-      {
-        int64_t xpq = x / (prime * primes[l]);
-        int64_t count = sieve.count(xpq - low);
-        int64_t phi_xpq = phi[b] + count;
-        s2 += phi_xpq;
-      }
+      int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
+      int64_t leaves = l - pi[min(min_m, y)];
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
 
+      s2 += S2_pq(x, prime, low, phi[b], l, min_m, count_method, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }

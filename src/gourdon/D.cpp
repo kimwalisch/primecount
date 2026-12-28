@@ -61,14 +61,14 @@
   #define D_THREAD_DEFAULT D_thread_default
 #endif
 
-#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
-  #include <cpu_supports_avx512_vpopcnt.hpp>
-  #include "D_avx512.hpp"
-#endif
-
 #if defined(ENABLE_MULTIARCH_AVX2)
   #include <cpu_supports_avx2.hpp>
   #include "D_avx2.hpp"
+#endif
+
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+  #include <cpu_supports_avx512_vpopcnt.hpp>
+  #include "D_avx512.hpp"
 #endif
 
 #if defined(ENABLE_MULTIARCH_ARM_SVE)

@@ -44,18 +44,36 @@
 #include <Vector.hpp>
 
 #include <stdint.h>
+#include <algorithm>
 
 namespace primecount {
+
+/// Counting method selected by Sieve::init_prefix_sums() for
+/// the leaves of the current sieving prime. Checking it for
+/// each leaf is slow, as compilers often fail to move these
+/// checks out of the loop. Hence D(x), S2_hard(x) and
+/// pi_lmo(x) use one loop per counting method. These loops
+/// are in NOINLINE functions to reduce register pressure.
+///
+enum CountMethod
+{
+  IS_COUNT_DEFAULT = 0,
+  IS_COUNT_BLOCK = 1,
+  IS_COUNT_PREFIX = 2
+};
 
 class Sieve
 {
 public:
-  Sieve(uint64_t low, uint64_t segment_size, uint64_t primes_size);
+  Sieve(uint64_t low, uint64_t segment_size, uint64_t primes_size, double leaf_dist);
   uint64_t count(uint64_t stop);
   uint64_t count(uint64_t start, uint64_t stop) const;
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
   void cross_off_count(uint64_t prime, uint64_t i);
+  CountMethod init_prefix_sums(int64_t leaves, int64_t max_stop);
+  uint64_t count_prefix(uint64_t stop) const;
+  uint64_t count_block(uint64_t stop) const;
   static uint64_t align_segment_size(uint64_t size);
 
   uint64_t get_total_count() const
@@ -73,11 +91,48 @@ public:
       cross_off(primes[i], i);
   }
 
+  /// The leaves x / (p * m) of consecutive m are about
+  /// x / (p * m^2) apart. Near low, m = x / (p * low), hence
+  /// their distance is low^2 * p / x. Since only some m yield
+  /// leaves, the actual leaves are sparser, which the tuning
+  /// factor in allocate_counter() takes into account. The
+  /// callers pass their largest sieving prime p. The prefix
+  /// sums of a sieving prime only serve its leaves in the
+  /// current segment, hence the useful distance is at most
+  /// segment_size. We limit it to segment_size / 4 (tuned).
+  ///
+  template <typename T>
+  static double get_leaf_dist(T x, uint64_t low, uint64_t prime, uint64_t segment_size)
+  {
+    double dist = double(low) * low * prime / double(x);
+    return std::min(dist, segment_size / 4.0);
+  }
+
   /// Count 1 bits inside [0, stop]
   uint64_t SIEVE_COUNT_DEFAULT(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
   uint64_t SIEVE_COUNT_DEFAULT(uint64_t start, uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
+  uint64_t SIEVE_COUNT_PREFIX_DEFAULT(uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] in O(1) using prefix sums
+  uint64_t SIEVE_COUNT_BLOCK_DEFAULT(uint64_t stop) const;
+
+#if defined(ENABLE_MULTIARCH_AVX2)
+  /// Count 1 bits inside [0, stop]
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_avx2(uint64_t stop);
+
+  /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_prefix_avx2(uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] in O(1) using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_block_avx2(uint64_t stop) const;
+#endif
 
 #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
   /// Count 1 bits inside [0, stop]
@@ -87,6 +142,14 @@ public:
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
   uint64_t count_avx512(uint64_t start, uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+  uint64_t count_prefix_avx512(uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] in O(1) using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+  uint64_t count_block_avx512(uint64_t stop) const;
 #endif
 
 #if defined(ENABLE_MULTIARCH_ARM_SVE)
@@ -97,17 +160,27 @@ public:
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ENTRY("+sve")
   uint64_t count_arm_sve(uint64_t start, uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
+  uint64_t count_prefix_arm_sve(uint64_t stop) const;
+
+  /// Count 1 bits inside [0, stop] in O(1) using prefix sums
+  PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
+  uint64_t count_block_arm_sve(uint64_t stop) const;
 #endif
 
 private:
   void add(uint64_t prime, uint64_t i);
-  void allocate_counter(uint64_t low);
+  void allocate_counter(uint64_t segment_size, double leaf_dist);
   void reset_counter();
   void resize_sieve(uint64_t low, uint64_t high);
   uint64_t pre_sieve(uint64_t max_i, uint64_t low);
   uint64_t segment_size() const;
   static const Array<uint64_t, 240> unset_smaller;
   static const Array<uint64_t, 240> unset_larger;
+  static const Array<uint64_t, 16> first_words;
+  static const Array<uint32_t, 16> first_counters;
 
   struct PrimeState
   {
@@ -123,6 +196,7 @@ private:
     uint64_t sum = 0;
     uint64_t i = 0;
     Vector<uint32_t> counter;
+    Vector<uint32_t> prefix;
 
     uint32_t& operator[](std::size_t pos)
     {
@@ -147,9 +221,12 @@ private:
 
 } // namespace
 
-// These forced inline Sieve::count(stop) methods
-// must be defined in a header file that is
-// visible to all translation units that use them.
+// These forced inline Sieve::count(stop),
+// count_block() and count_prefix() methods must
+// be defined in header files that are visible to
+// all translation units that use them.
 #include "count_stop.hpp"
+#include "count_block.hpp"
+#include "count_prefix.hpp"
 
 #endif

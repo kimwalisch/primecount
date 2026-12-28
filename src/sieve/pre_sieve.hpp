@@ -271,7 +271,7 @@ int main()
 
     using namespace primecount;
     auto primes = generate_primes<uint32_t>(vect.back().back());
-    Sieve sieve(prime_product * 30, prime_product * 30 * factor, primes.size());
+    Sieve sieve(prime_product * 30, prime_product * 30 * factor, primes.size(), 0);
     std::fill(sieve.sieve_.begin(), sieve.sieve_.end(), ~0ull);
     uint8_t* sieve_array = (uint8_t*) sieve.sieve_.data();
 
