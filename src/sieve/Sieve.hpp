@@ -244,7 +244,8 @@ private:
 // count_sieve(), count_block() and count_prefix()
 // methods must be defined in header files that are
 // visible to all translation units that use them.
-#include "count_stop.hpp"
+#include "count_counter.hpp"
+#include "count_sieve.hpp"
 #include "count_block.hpp"
 #include "count_prefix.hpp"
 
