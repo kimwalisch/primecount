@@ -1,5 +1,6 @@
 Changes in primecount-9.2, 2026-12-28
 
+* count_stop.hpp: Add count_sieve() which counts very dense hard special leaves without the counter array, 1.07x faster D(x) on ARM64.
 * Sieve.cpp: Size the counters using the leaf distance of the largest sieving prime, up to 1.03x faster D(1e22).
 * Sieve.cpp: Vectorize init_prefix_sums() with GCC, up to 1.03x faster D(x) and S2_hard(x).
 * D(x), S2_hard(x), pi_lmo(x): Dispatch the counting method outside the inner special leaf loops.

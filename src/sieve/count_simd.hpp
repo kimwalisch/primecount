@@ -35,6 +35,8 @@
 #if defined(ENABLE_AVX512_VPOPCNT)
   #define SIEVE_COUNT_DEFAULT count_avx512
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_AVX512
+  #define SIEVE_COUNT_COUNTER_DEFAULT count_counter_avx512
+  #define SIEVE_COUNT_SIEVE_DEFAULT count_sieve_avx512
   #define SIEVE_COUNT_BLOCK_DEFAULT count_block_avx512
   #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_AVX512
   #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_avx512
@@ -42,6 +44,8 @@
 #elif defined(ENABLE_AVX2)
   #define SIEVE_COUNT_DEFAULT count_avx2
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_AVX2
+  #define SIEVE_COUNT_COUNTER_DEFAULT count_counter_avx2
+  #define SIEVE_COUNT_SIEVE_DEFAULT count_sieve_avx2
   #define SIEVE_COUNT_BLOCK_DEFAULT count_block_avx2
   #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_AVX2
   #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_avx2
@@ -50,6 +54,8 @@
   #include <arm_neon.h>
   #define SIEVE_COUNT_DEFAULT count_arm_sve
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_ARM_SVE
+  #define SIEVE_COUNT_COUNTER_DEFAULT count_counter_arm_sve
+  #define SIEVE_COUNT_SIEVE_DEFAULT count_sieve_arm_sve
   #define SIEVE_COUNT_BLOCK_DEFAULT count_block_arm_sve
   #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_ARM_SVE
   #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_arm_sve
@@ -58,6 +64,8 @@
   #include <arm_neon.h>
   #define SIEVE_COUNT_DEFAULT count_arm_neon
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_ARM_NEON
+  #define SIEVE_COUNT_COUNTER_DEFAULT count_counter_arm_neon
+  #define SIEVE_COUNT_SIEVE_DEFAULT count_sieve_arm_neon
   #define SIEVE_COUNT_BLOCK_DEFAULT count_block_arm_neon
   #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_ARM_NEON
   #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_arm_neon
@@ -65,6 +73,8 @@
 #else
   #define SIEVE_COUNT_DEFAULT count_popcnt64
   #define SIEVE_COUNT_KERNEL_DEFAULT SIEVE_COUNT_POPCNT64
+  #define SIEVE_COUNT_COUNTER_DEFAULT count_counter_popcnt64
+  #define SIEVE_COUNT_SIEVE_DEFAULT count_sieve_popcnt64
   #define SIEVE_COUNT_BLOCK_DEFAULT count_block_popcnt64
   #define SIEVE_COUNT_BLOCK_KERNEL_DEFAULT SIEVE_COUNT_BLOCK_POPCNT64
   #define SIEVE_COUNT_PREFIX_DEFAULT count_prefix_popcnt64

@@ -88,6 +88,19 @@ NOINLINE int64_t S2_pm(int64_t x,
       }
     }
   }
+  else if (count_method == IS_COUNT_SIEVE)
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      if (mu[m] != 0 && lpf[m] > prime)
+      {
+        int64_t xpm = x / (prime * m);
+        int64_t count = sieve.count_sieve(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        sum -= mu[m] * phi_xpm;
+      }
+    }
+  }
   else
   {
     for (int64_t m = max_m; m > min_m; m--)
@@ -95,7 +108,7 @@ NOINLINE int64_t S2_pm(int64_t x,
       if (mu[m] != 0 && lpf[m] > prime)
       {
         int64_t xpm = x / (prime * m);
-        int64_t count = sieve.count(xpm - low);
+        int64_t count = sieve.count_counter(xpm - low);
         int64_t phi_xpm = phi_b + count;
         sum -= mu[m] * phi_xpm;
       }
@@ -140,12 +153,22 @@ NOINLINE int64_t S2_pq(int64_t x,
       sum += phi_xpq;
     }
   }
+  else if (count_method == IS_COUNT_SIEVE)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = x / (prime * primes[l]);
+      int64_t count = sieve.count_sieve(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
   else
   {
     for (; primes[l] > min_m; l--)
     {
       int64_t xpq = x / (prime * primes[l]);
-      int64_t count = sieve.count(xpq - low);
+      int64_t count = sieve.count_counter(xpq - low);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }

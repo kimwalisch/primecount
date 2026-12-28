@@ -57,16 +57,18 @@ namespace primecount {
 ///
 enum CountMethod
 {
-  IS_COUNT_DEFAULT = 0,
+  IS_COUNT_COUNTER = 0,
   IS_COUNT_BLOCK = 1,
-  IS_COUNT_PREFIX = 2
+  IS_COUNT_PREFIX = 2,
+  IS_COUNT_SIEVE = 3
 };
 
 class Sieve
 {
 public:
   Sieve(uint64_t low, uint64_t segment_size, uint64_t primes_size, double leaf_dist);
-  uint64_t count(uint64_t stop);
+  uint64_t count_counter(uint64_t stop);
+  uint64_t count_sieve(uint64_t stop);
   uint64_t count(uint64_t start, uint64_t stop) const;
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
@@ -108,8 +110,11 @@ public:
     return std::min(dist, segment_size / 4.0);
   }
 
-  /// Count 1 bits inside [0, stop]
-  uint64_t SIEVE_COUNT_DEFAULT(uint64_t stop);
+  /// Count 1 bits inside [0, stop] using the counter array
+  uint64_t SIEVE_COUNT_COUNTER_DEFAULT(uint64_t stop);
+
+  /// Count 1 bits inside [0, stop] without using the counter array
+  uint64_t SIEVE_COUNT_SIEVE_DEFAULT(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
   uint64_t SIEVE_COUNT_DEFAULT(uint64_t start, uint64_t stop) const;
@@ -121,9 +126,13 @@ public:
   uint64_t SIEVE_COUNT_BLOCK_DEFAULT(uint64_t stop) const;
 
 #if defined(ENABLE_MULTIARCH_AVX2)
-  /// Count 1 bits inside [0, stop]
+  /// Count 1 bits inside [0, stop] using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
-  uint64_t count_avx2(uint64_t stop);
+  uint64_t count_counter_avx2(uint64_t stop);
+
+  /// Count 1 bits inside [0, stop] without using the counter array
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_sieve_avx2(uint64_t stop);
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
@@ -135,9 +144,13 @@ public:
 #endif
 
 #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
-  /// Count 1 bits inside [0, stop]
+  /// Count 1 bits inside [0, stop] using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-  uint64_t count_avx512(uint64_t stop);
+  uint64_t count_counter_avx512(uint64_t stop);
+
+  /// Count 1 bits inside [0, stop] without using the counter array
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+  uint64_t count_sieve_avx512(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
@@ -153,9 +166,13 @@ public:
 #endif
 
 #if defined(ENABLE_MULTIARCH_ARM_SVE)
-  /// Count 1 bits inside [0, stop]
+  /// Count 1 bits inside [0, stop] using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
-  uint64_t count_arm_sve(uint64_t stop);
+  uint64_t count_counter_arm_sve(uint64_t stop);
+
+  /// Count 1 bits inside [0, stop] without using the counter array
+  PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
+  uint64_t count_sieve_arm_sve(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ENTRY("+sve")
@@ -212,6 +229,8 @@ private:
   uint64_t start_ = 0;
   uint64_t prev_stop_ = 0;
   uint64_t count_ = 0;
+  uint64_t word_idx_ = 0;
+  uint64_t word_count_ = 0;
   uint64_t total_count_ = 0;
   uint64_t counter_size_ = 0;
   Vector<uint64_t> sieve_;
@@ -221,10 +240,10 @@ private:
 
 } // namespace
 
-// These forced inline Sieve::count(stop),
-// count_block() and count_prefix() methods must
-// be defined in header files that are visible to
-// all translation units that use them.
+// These forced inline Sieve::count_counter(),
+// count_sieve(), count_block() and count_prefix()
+// methods must be defined in header files that are
+// visible to all translation units that use them.
 #include "count_stop.hpp"
 #include "count_block.hpp"
 #include "count_prefix.hpp"

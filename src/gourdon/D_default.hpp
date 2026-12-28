@@ -91,11 +91,20 @@ NOINLINE T D_pm_default(T xp,
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
   }
+  else if (count_method == IS_COUNT_SIEVE)
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count_sieve(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
   else
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
-      int64_t count = sieve.count(xpm_low[i]);
+      int64_t count = sieve.count_counter(xpm_low[i]);
       int64_t phi_xpm = phi_b + count;
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
@@ -139,12 +148,22 @@ NOINLINE T D_pq_default(T xp,
       sum += phi_xpq;
     }
   }
+  else if (count_method == IS_COUNT_SIEVE)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_sieve(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
   else
   {
     for (; primes[l] > min_m; l--)
     {
       int64_t xpq = fast_div64(xp, primes[l]);
-      int64_t count = sieve.count(xpq - low);
+      int64_t count = sieve.count_counter(xpq - low);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }
