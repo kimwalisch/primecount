@@ -45,6 +45,120 @@ using namespace primecount;
 
 namespace {
 
+/// Compute the contribution of the special leaves that
+/// are composed of a prime and a square free number.
+///
+template <typename T, typename FactorTable>
+NOINLINE T S2_hard_pm(T xp,
+                      int64_t low,
+                      int64_t phi_b,
+                      int64_t min_m,
+                      int64_t max_m,
+                      int64_t encoded_prime,
+                      CountMethod count_method,
+                      const FactorTable& factor,
+                      Sieve& sieve)
+{
+  T sum = 0;
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      // mu(m) != 0 && lpf(m) > prime
+      if (factor[m] > encoded_prime)
+      {
+        int64_t xpm = fast_div64(xp, factor.to_number(m));
+        int64_t count = sieve.count_block(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        int64_t mu_m = factor.mu(m);
+        sum -= mu_m * phi_xpm;
+      }
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      // mu(m) != 0 && lpf(m) > prime
+      if (factor[m] > encoded_prime)
+      {
+        int64_t xpm = fast_div64(xp, factor.to_number(m));
+        int64_t count = sieve.count_prefix(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        int64_t mu_m = factor.mu(m);
+        sum -= mu_m * phi_xpm;
+      }
+    }
+  }
+  else
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      // mu(m) != 0 && lpf(m) > prime
+      if (factor[m] > encoded_prime)
+      {
+        int64_t xpm = fast_div64(xp, factor.to_number(m));
+        int64_t count = sieve.count(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        int64_t mu_m = factor.mu(m);
+        sum -= mu_m * phi_xpm;
+      }
+    }
+  }
+
+  return sum;
+}
+
+/// Compute the contribution of the special leaves
+/// that are composed of 2 primes.
+///
+template <typename T, typename Primes>
+NOINLINE T S2_hard_pq(T xp,
+                      int64_t low,
+                      int64_t phi_b,
+                      int64_t l,
+                      int64_t min_hard,
+                      CountMethod count_method,
+                      const Primes& primes,
+                      Sieve& sieve)
+{
+  T sum = 0;
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (; primes[l] > min_hard; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_block(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (; primes[l] > min_hard; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_prefix(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else
+  {
+    for (; primes[l] > min_hard; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+
+  return sum;
+}
+
 /// Compute the contribution of the hard special leaves using a
 /// segmented sieve. Each thread processes the interval
 /// [low, low + segment_size * segments[.
@@ -76,7 +190,8 @@ T S2_hard_thread(T x,
     return 0;
 
   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
-  Sieve sieve(low, segment_size, max_b);
+  double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+  Sieve sieve(low, segment_size, max_b, leaf_dist);
   thread.init_time = get_time();
 
   // Segmented sieve of Eratosthenes
@@ -107,23 +222,14 @@ T S2_hard_thread(T x,
       if (prime >= max_m)
         goto next_segment;
 
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       min_m = factor.to_index(min_m);
       max_m = factor.to_index(max_m);
+      int64_t leaves = (max_m - min_m) / 2;
       int64_t encoded_prime = factor.encode(b);
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
 
-      for (int64_t m = max_m; m > min_m; m--)
-      {
-        // mu(m) != 0 && lpf(m) > prime
-        if (factor[m] > encoded_prime)
-        {
-          int64_t xpm = fast_div64(xp, factor.to_number(m));
-          int64_t count = sieve.count(xpm - low);
-          int64_t phi_xpm = phi[b] + count;
-          int64_t mu_m = factor.mu(m);
-          sum -= mu_m * phi_xpm;
-        }
-      }
-
+      sum += S2_hard_pm(xp, low, phi[b], min_m, max_m, encoded_prime, count_method, factor, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }
@@ -138,21 +244,18 @@ T S2_hard_thread(T x,
       T xp = x / prime;
       int64_t divisor = max(low1, y);
       int64_t xp_low = min(fast_div(xp, divisor), y);
-      int64_t xp_high = min(fast_div(xp, high), y);
+      int64_t xp_high = min(fast_div(xp, high), xp_low);
       int64_t l = pi[xp_low];
       int64_t min_hard = max(xp_high, prime);
 
       if (prime >= primes[l])
         goto next_segment;
 
-      for (; primes[l] > min_hard; l--)
-      {
-        int64_t xpq = fast_div64(xp, primes[l]);
-        int64_t count = sieve.count(xpq - low);
-        int64_t phi_xpq = phi[b] + count;
-        sum += phi_xpq;
-      }
+      int64_t max_stop = min(fast_div(xp, min_hard + 1), high - 1) - low;
+      int64_t leaves = l - pi[min_hard];
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
 
+      sum += S2_hard_pq(xp, low, phi[b], l, min_hard, count_method, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }

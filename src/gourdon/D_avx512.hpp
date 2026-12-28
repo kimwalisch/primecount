@@ -6,9 +6,9 @@
 ///        except that this algorithm has been partially vectorized
 ///        using AVX512.
 ///
-///        For performance it is important that all AVX512 helper
+///        For performance it is important that small AVX512 helper
 ///        functions are inlined by the compiler. We achieve this
-///        by annotating all AVX512 helper functions using the
+///        by annotating small AVX512 helper functions using the
 ///        ALWAYS_INLINE macro and PRIMECOUNT_TARGET_ATTRIBUTE with
 ///        the same CPU instruction sets as PRIMECOUNT_TARGET_ENTRY.
 ///
@@ -153,6 +153,115 @@ ALWAYS_INLINE __m512i load_factor_tail_epi64_avx512(const uint32_t* factor_table
                                         _mm512_cvtepu32_epi64(vec));
 }
 
+/// Compute the contribution of the next m_count special leaves
+/// that are composed of a prime and a square free number.
+///
+template <typename T, typename Index, typename FactorTable>
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+#endif
+NOINLINE T D_pm_avx512(T xp,
+                       int64_t low,
+                       int64_t phi_b,
+                       std::size_t m_count,
+                       CountMethod count_method,
+                       const Array<Index, 128>& m_indexes,
+                       Array<int64_t, 128>& xpm_low,
+                       const FactorTable& factor,
+                       Sieve& sieve)
+{
+  T sum = 0;
+
+  // Batch calculate (xp/m - low) to improve CPU pipelining
+  for (std::size_t i = 0; i < m_count; i++)
+  {
+    int64_t m = factor.to_number(m_indexes[i]);
+    xpm_low[i] = fast_div64(xp, m) - low;
+  }
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count_block_avx512(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count_prefix_avx512(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
+  else
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count_avx512(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
+
+  return sum;
+}
+
+/// Compute the contribution of the special leaves
+/// that are composed of 2 primes.
+///
+template <typename T, typename Primes>
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+#endif
+NOINLINE T D_pq_avx512(T xp,
+                       int64_t low,
+                       int64_t phi_b,
+                       int64_t l,
+                       int64_t min_m,
+                       CountMethod count_method,
+                       const Primes& primes,
+                       Sieve& sieve)
+{
+  T sum = 0;
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_block_avx512(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_prefix_avx512(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_avx512(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+
+  return sum;
+}
+
 template <typename T, typename Primes, typename FactorTable>
 #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
   PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
@@ -182,7 +291,8 @@ T D_thread_avx512(T x,
     return 0;
 
   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
-  Sieve sieve(low, segment_size, max_b);
+  double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+  Sieve sieve(low, segment_size, max_b, leaf_dist);
   Vector<SemiprimeEvent> events;
   SemiprimeEventSorter sorter;
   thread.init_time = get_time();
@@ -238,8 +348,12 @@ T D_thread_avx512(T x,
                            mertens_y[b], primes, pi, factor_table,
                            sieve, events, sorter, max_m);
 
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
+      int64_t leaves = (max_m - min_m) / 2;
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
+
       int64_t encoded_prime = FactorTable::encode(b);
       int64_t m = max_m;
       std::size_t m_count = 0;
@@ -263,24 +377,10 @@ T D_thread_avx512(T x,
 
           if (m_count > max_m_count)
           {
-            // Batch calculate (xp/m - low) to improve CPU pipelining
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              int64_t m = factor.to_number(m_indexes32[i]);
-              xpm_low[i] = fast_div64(xp, m) - low;
-            }
-
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              // sieve.count(xp/m - low)
-              int64_t count = sieve.count_avx512(xpm_low[i]);
-              int64_t phi_xpm = phi[b] + count;
-              sum -= factor.mu(m_indexes32[i]) * phi_xpm;
-            }
-
+            sum += D_pm_avx512(xp, low, phi[b], m_count, count_method, m_indexes32, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -297,21 +397,8 @@ T D_thread_avx512(T x,
           m_count += _mm_popcnt_u64(mask);
         }
 
-        // Batch calculate (xp/m - low) to improve CPU pipelining
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          int64_t m = factor.to_number(m_indexes32[i]);
-          xpm_low[i] = fast_div64(xp, m) - low;
-        }
-
         // Process the last few m values
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          // sieve.count(xp/m - low)
-          int64_t count = sieve.count_avx512(xpm_low[i]);
-          int64_t phi_xpm = phi[b] + count;
-          sum -= factor.mu(m_indexes32[i]) * phi_xpm;
-        }
+        sum += D_pm_avx512(xp, low, phi[b], m_count, count_method, m_indexes32, xpm_low, factor, sieve);
       }
       else // AVX512: 8-lane 64-bit
       {
@@ -330,24 +417,10 @@ T D_thread_avx512(T x,
 
           if (m_count > max_m_count)
           {
-            // Batch calculate (xp/m - low) to improve CPU pipelining
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              int64_t m = factor.to_number(m_indexes64[i]);
-              xpm_low[i] = fast_div64(xp, m) - low;
-            }
-
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              // sieve.count(xp/m - low)
-              int64_t count = sieve.count_avx512(xpm_low[i]);
-              int64_t phi_xpm = phi[b] + count;
-              sum -= factor.mu(m_indexes64[i]) * phi_xpm;
-            }
-
+            sum += D_pm_avx512(xp, low, phi[b], m_count, count_method, m_indexes64, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -364,21 +437,8 @@ T D_thread_avx512(T x,
           m_count += _mm_popcnt_u64(mask);
         }
 
-        // Batch calculate (xp/m - low) to improve CPU pipelining
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          int64_t m = factor.to_number(m_indexes64[i]);
-          xpm_low[i] = fast_div64(xp, m) - low;
-        }
-
         // Process the last few m values
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          // sieve.count(xp/m - low)
-          int64_t count = sieve.count_avx512(xpm_low[i]);
-          int64_t phi_xpm = phi[b] + count;
-          sum -= factor.mu(m_indexes64[i]) * phi_xpm;
-        }
+        sum += D_pm_avx512(xp, low, phi[b], m_count, count_method, m_indexes64, xpm_low, factor, sieve);
       }
 
       phi[b] += sieve.get_total_count();
@@ -402,14 +462,11 @@ T D_thread_avx512(T x,
       if (prime >= primes[l])
         goto next_segment;
 
-      for (; primes[l] > min_m; l--)
-      {
-        int64_t xpq = fast_div64(xp, primes[l]);
-        int64_t count = sieve.count_avx512(xpq - low);
-        int64_t phi_xpq = phi[b] + count;
-        sum += phi_xpq;
-      }
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+      int64_t leaves = l - pi[min_m];
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
 
+      sum += D_pq_avx512(xp, low, phi[b], l, min_m, count_method, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }

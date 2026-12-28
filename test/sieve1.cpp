@@ -16,6 +16,7 @@
 
 #include <stdint.h>
 #include <iostream>
+#include <cmath>
 #include <cstdlib>
 #include <vector>
 #include <random>
@@ -43,7 +44,7 @@ int main()
 
   uint64_t segment_size = high - low;
   segment_size = Sieve::align_segment_size(segment_size);
-  Sieve sieve(low, segment_size, primes.size());
+  Sieve sieve(low, segment_size, primes.size(), std::sqrt(low));
   std::vector<bool> sieve2(high, true);
   sieve2[0] = false;
 

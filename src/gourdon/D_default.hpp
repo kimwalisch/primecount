@@ -50,6 +50,109 @@ namespace {
 
 using namespace primecount;
 
+/// Compute the contribution of the next m_count special leaves
+/// that are composed of a prime and a square free number.
+///
+template <typename T, typename Index, typename FactorTable>
+NOINLINE T D_pm_default(T xp,
+                        int64_t low,
+                        int64_t phi_b,
+                        std::size_t m_count,
+                        CountMethod count_method,
+                        const Array<Index, 128>& m_indexes,
+                        Array<int64_t, 128>& xpm_low,
+                        const FactorTable& factor,
+                        Sieve& sieve)
+{
+  T sum = 0;
+
+  // Batch calculate (xp/m - low) to improve CPU pipelining
+  for (std::size_t i = 0; i < m_count; i++)
+  {
+    int64_t m = factor.to_number(m_indexes[i]);
+    xpm_low[i] = fast_div64(xp, m) - low;
+  }
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count_block(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count_prefix(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
+  else
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
+
+  return sum;
+}
+
+/// Compute the contribution of the special leaves
+/// that are composed of 2 primes.
+///
+template <typename T, typename Primes>
+NOINLINE T D_pq_default(T xp,
+                        int64_t low,
+                        int64_t phi_b,
+                        int64_t l,
+                        int64_t min_m,
+                        CountMethod count_method,
+                        const Primes& primes,
+                        Sieve& sieve)
+{
+  T sum = 0;
+
+  if (count_method == IS_COUNT_BLOCK)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_block(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else if (count_method == IS_COUNT_PREFIX)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_prefix(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+  else
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
+
+  return sum;
+}
+
 /// Compute the contribution of the hard special leaves using
 /// a segmented sieve. Each thread processes the interval
 /// [low, low + segment_size * segments[.
@@ -82,7 +185,8 @@ T D_thread_default(T x,
     return 0;
 
   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
-  Sieve sieve(low, segment_size, max_b);
+  double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+  Sieve sieve(low, segment_size, max_b, leaf_dist);
   Vector<SemiprimeEvent> events;
   SemiprimeEventSorter sorter;
   thread.init_time = get_time();
@@ -131,8 +235,12 @@ T D_thread_default(T x,
                            mertens_y[b], primes, pi, factor_table,
                            sieve, events, sorter, max_m);
 
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
+      int64_t leaves = (max_m - min_m) / 2;
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
+
       int64_t encoded_prime = FactorTable::encode(b);
       int64_t m = max_m;
       std::size_t m_count = 0;
@@ -158,24 +266,10 @@ T D_thread_default(T x,
 
           if (m_count > max_m_count)
           {
-            // Batch calculate (xp/m - low) to improve CPU pipelining
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              int64_t m = factor.to_number(m_indexes32[i]);
-              xpm_low[i] = fast_div64(xp, m) - low;
-            }
-
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              // sieve.count(xp/m - low)
-              int64_t count = sieve.count(xpm_low[i]);
-              int64_t phi_xpm = phi[b] + count;
-              sum -= factor.mu(m_indexes32[i]) * phi_xpm;
-            }
-
+            sum += D_pm_default(xp, low, phi[b], m_count, count_method, m_indexes32, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -187,21 +281,8 @@ T D_thread_default(T x,
           m_count += (factor_table[m] > encoded_prime);
         }
 
-        // Batch calculate (xp/m - low) to improve CPU pipelining
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          int64_t m = factor.to_number(m_indexes32[i]);
-          xpm_low[i] = fast_div64(xp, m) - low;
-        }
-
         // Process the last few m values
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          // sieve.count(xp/m - low)
-          int64_t count = sieve.count(xpm_low[i]);
-          int64_t phi_xpm = phi[b] + count;
-          sum -= factor.mu(m_indexes32[i]) * phi_xpm;
-        }
+        sum += D_pm_default(xp, low, phi[b], m_count, count_method, m_indexes32, xpm_low, factor, sieve);
       }
       else // 64-bit code path
       {
@@ -222,24 +303,10 @@ T D_thread_default(T x,
 
           if (m_count > max_m_count)
           {
-            // Batch calculate (xp/m - low) to improve CPU pipelining
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              int64_t m = factor.to_number(m_indexes64[i]);
-              xpm_low[i] = fast_div64(xp, m) - low;
-            }
-
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            for (std::size_t i = 0; i < m_count; i++)
-            {
-              // sieve.count(xp/m - low)
-              int64_t count = sieve.count(xpm_low[i]);
-              int64_t phi_xpm = phi[b] + count;
-              sum -= factor.mu(m_indexes64[i]) * phi_xpm;
-            }
-
+            sum += D_pm_default(xp, low, phi[b], m_count, count_method, m_indexes64, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -251,21 +318,8 @@ T D_thread_default(T x,
           m_count += (factor_table[m] > encoded_prime);
         }
 
-        // Batch calculate (xp/m - low) to improve CPU pipelining
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          int64_t m = factor.to_number(m_indexes64[i]);
-          xpm_low[i] = fast_div64(xp, m) - low;
-        }
-
         // Process the last few m values
-        for (std::size_t i = 0; i < m_count; i++)
-        {
-          // sieve.count(xp/m - low)
-          int64_t count = sieve.count(xpm_low[i]);
-          int64_t phi_xpm = phi[b] + count;
-          sum -= factor.mu(m_indexes64[i]) * phi_xpm;
-        }
+        sum += D_pm_default(xp, low, phi[b], m_count, count_method, m_indexes64, xpm_low, factor, sieve);
       }
 
       phi[b] += sieve.get_total_count();
@@ -289,14 +343,11 @@ T D_thread_default(T x,
       if (prime >= primes[l])
         goto next_segment;
 
-      for (; primes[l] > min_m; l--)
-      {
-        int64_t xpq = fast_div64(xp, primes[l]);
-        int64_t count = sieve.count(xpq - low);
-        int64_t phi_xpq = phi[b] + count;
-        sum += phi_xpq;
-      }
+      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+      int64_t leaves = l - pi[min_m];
+      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
 
+      sum += D_pq_default(xp, low, phi[b], l, min_m, count_method, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }

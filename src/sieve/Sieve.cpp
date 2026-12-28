@@ -51,70 +51,81 @@ namespace primecount {
 
 Sieve::Sieve(uint64_t low,
              uint64_t segment_size,
-             uint64_t primes_size)
+             uint64_t primes_size,
+             double leaf_dist)
 {
   ASSERT(low % 30 == 0);
   ASSERT(segment_size % 240 == 0);
 
   start_ = low;
   segment_size = align_segment_size(segment_size);
+  primeState_.reserve(primes_size);
+  allocate_counter(segment_size, leaf_dist);
 
   // The 8 bits of each sieve vector byte correspond to the
   // offsets = {1, 7, 11, 13, 17, 19, 23, 29}. The sieve
   // vector uses the uint64_t type, and each uint64_t item
   // corresponds to: 30 * sizeof(uint64_t) = 240 numbers.
-  sieve_.resize(segment_size / 240);
-  primeState_.reserve(primes_size);
-  allocate_counter(low);
+  uint64_t sieve_size = segment_size / 240;
+
+  // count_block() and count_prefix() read whole counter
+  // intervals, possibly past the end of the sieve array (the
+  // words after stop are masked out). Hence we zero-pad the
+  // sieve array's capacity (not its size) up to the next
+  // multiple of the counter distance. As the sieve array is
+  // still empty, resize() allocates exactly this capacity.
+  uint64_t sieve_size_with_padding = counter_size_ * counter_.dist / 240;
+  sieve_.resize(sieve_size_with_padding);
+  std::fill(sieve_.begin() + sieve_size, sieve_.end(), 0);
+  sieve_.resize(sieve_size);
 }
 
 /// Each element of the counter array contains the
 /// current number of unsieved elements in the interval:
 /// [i * counter_.dist, (i + 1) * counter_.dist[.
 /// Ideally each element of the counter array should
-/// represent an interval of size O(sqrt(average_leaf_dist)).
-/// Also the counter distance should be adjusted regularly
-/// whilst sieving as the distance between consecutive
-/// leaves is very small ~ log(x) at the beginning of the
-/// sieving algorithm but grows up to segment_size towards
-/// the end of the algorithm.
+/// represent an interval of size O(sqrt(leaf_dist)), where
+/// leaf_dist is the distance between consecutive leaves of
+/// the same sieving prime, see Sieve::get_leaf_dist().
 ///
-void Sieve::allocate_counter(uint64_t low)
+void Sieve::allocate_counter(uint64_t segment_size, double leaf_dist)
 {
-  double average_leaf_dist = std::sqrt(low);
-  double counter_dist = std::sqrt(average_leaf_dist);
+  // The factor 5.66 is a tuning parameter. Larger counters speed
+  // up init_prefix_sums() but slow down count_prefix(), and
+  // count() is then selected more and count_block() less often.
+  counter_.dist = uint64_t(std::sqrt(leaf_dist) * 5.66);
 
-  // Here we balance counting with the counter array and
-  // counting from the sieve array using the 64-bit POPCNT
-  // instruction. Since the 64-bit POPCNT instructions
-  // allows to count a distance of 240 using a single
-  // instruction we slightly increase the counter distance
-  // and slightly decrease the size of the counter array.
-  uint64_t bytes_count_instruction = bytes_per_count_instruction();
-  ASSERT(bytes_count_instruction >= sizeof(uint64_t));
-  uint64_t dist_per_instruction = bytes_count_instruction * 30;
-  counter_.dist = uint64_t(counter_dist * std::sqrt(dist_per_instruction));
-
-  // Increasing the minimum counter distance decreases the
-  // branch mispredictions (good) but on the other hand
-  // increases the number of executed instructions (bad).
-  // In my benchmarks setting the minimum amount of bytes to
-  // bytes_count_instruction * 16 (or 32) performed best.
+  // Each counter array element counts the unsieved elements
+  // of one or more 64-byte blocks of the sieve array, since
+  // count_block() and count_prefix() count 8 words (64 bytes)
+  // at once. For leaf_dist < 344^2 we get 64-byte counters,
+  // which are required by count_block().
   uint64_t bytes = counter_.dist / 30;
-  bytes = max(bytes, bytes_count_instruction * 16);
+  bytes = max(bytes, 64);
   bytes = next_power_of_2(bytes);
 
   // Make sure the counter (32-bit) doesn't overflow.
   // This can never happen since each counter array element
   // only counts the number of unsieved elements (1 bits) in
-  // an interval of size: sieve_limit^(1/4) * sqrt(240).
-  // Hence the max(counter value) = 2^18.
+  // an interval of size <= max(sqrt(leaf_dist) * 12, 1920)
+  // and get_leaf_dist() <= segment_size / 4 < 2^32.
+  // Hence the max(counter value) < 2^20.
   ASSERT(bytes * 8 <= pstd::numeric_limits<uint32_t>::max());
-  uint64_t sieve_bytes = sieve_.size() * 8;
-  counter_size_ = ceil_div(sieve_bytes, bytes);
-  counter_.counter.resize(counter_size_);
   counter_.dist = bytes * 30;
   counter_.log2_dist = ilog2(bytes);
+  counter_size_ = ceil_div(segment_size, counter_.dist);
+  counter_.prefix.resize(counter_size_);
+
+  // init_prefix_sums() and count_prefix() read whole groups
+  // of 8 counters, possibly past the end of the counter array
+  // (the counters after stop are ignored). Hence we pad
+  // the counter array's capacity (not its size) with 8
+  // counters. We zero all counters as init_counter() doesn't
+  // write the counters past the end of the segment, and
+  // reading uninitialized memory is undefined behavior.
+  counter_.counter.resize(counter_size_ + 8);
+  std::fill(counter_.counter.begin(), counter_.counter.end(), 0);
+  counter_.counter.resize(counter_size_);
 }
 
 /// The segment size is sieve.size() * 240 as each sieve
@@ -183,6 +194,69 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
     total_count_ += cnt;
     start += counter_.dist;
   }
+}
+
+/// Select the fastest count method for the leaves of the
+/// current sieving prime and compute the prefix sums that it
+/// needs. Unlike count(stop), whose loops cause branch
+/// mispredictions, count_block() and count_prefix() execute
+/// a fixed number of operations per leaf. The number of
+/// leaves may be an estimate. The prefix sums are computed
+/// up to max_stop (an upper bound on the last leaf position)
+/// and are valid until the next cross_off_count(). If
+/// leaves <= 0 we use count() and max_stop may be negative.
+///
+CountMethod Sieve::init_prefix_sums(int64_t leaves, int64_t max_stop)
+{
+  if (leaves <= 0)
+    return IS_COUNT_DEFAULT;
+
+  ASSERT(max_stop >= 0);
+  uint64_t stop = max_stop;
+  ASSERT(stop < segment_size());
+
+  uint64_t leaf_dist = stop / leaves;
+  uint64_t last = (stop / 30) >> counter_.log2_dist;
+  uint64_t log2_blocks = counter_.log2_dist - 6;
+  uint64_t sum = 0;
+
+  // count() is faster for dense leaves. count_prefix() reads
+  // all B = counter_.dist / 1920 blocks of a counter for each
+  // leaf. Requiring 128 * B^2 numbers per leaf limits the
+  // estimated number of block reads to 15 per counter interval
+  // up to stop, even if the leaves are clustered.
+  if (leaf_dist < (128ull << (log2_blocks * 2)))
+    return IS_COUNT_DEFAULT;
+
+  // count_block() requires 64-byte counters and one prefix
+  // sum per counter, i.e. one addition per 64-byte block.
+  // Hence we only use it if there are many leaves, at least
+  // 1 leaf per 8 blocks.
+  if (counter_.log2_dist == 6 && uint64_t(leaves) * 8 >= counter_size_)
+  {
+    for (uint64_t i = 0; i <= last; i++)
+    {
+      counter_.prefix[i] = uint32_t(sum);
+      sum += counter_[i];
+    }
+
+    return IS_COUNT_BLOCK;
+  }
+
+  // With a 32-bit sum, GCC turns the additions below into a
+  // chain of dependent additions through sum. Adding the
+  // 32-bit group_sum to the 64-bit sum prevents this, GCC
+  // then vectorizes group_sum, which is 2x faster.
+  for (uint64_t i = 0; i <= last / 8; i++)
+  {
+    const uint32_t* counter = &counter_[i * 8];
+    uint32_t group_sum = counter[0] + counter[1] + counter[2] + counter[3] +
+                         counter[4] + counter[5] + counter[6] + counter[7];
+    counter_.prefix[i] = uint32_t(sum);
+    sum += group_sum;
+  }
+
+  return IS_COUNT_PREFIX;
 }
 
 /// Add a sieving prime to the sieve.
@@ -505,12 +579,9 @@ void Sieve::cross_off_count(uint64_t prime, uint64_t i)
   uint32_t* counter = &counter_[0];
   uint64_t counter_log2_dist = counter_.log2_dist;
 
-  // The factor 2 here is a tuning parameter that selects
+  // The factor 4 here is a tuning parameter that selects
   // which primes use the algorithm optimized for small primes.
-  // It was fastest (or nearly so) on every CPU I benchmarked:
-  // best on Intel Arrow Lake and AMD Zen5, while the Apple M2
-  // was 2% faster with a factor of 4.
-  bool is_small_prime = (prime <= (2ull << counter_log2_dist));
+  bool is_small_prime = (prime <= (4ull << counter_log2_dist));
 
   PrimeState& primeState = primeState_[i];
   uint64_t wheel_index = primeState.wheel_index;
