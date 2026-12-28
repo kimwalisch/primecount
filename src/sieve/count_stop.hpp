@@ -89,12 +89,9 @@ ALWAYS_INLINE uint64_t Sieve::SIEVE_COUNT_COUNTER_DEFAULT(uint64_t stop)
 }
 
 /// Count 1 bits inside [0, stop] without using the counter
-/// array. word_count_ is the number of 1 bits in the sieve
-/// words before word_idx_. We advance word_idx_ to the word
-/// that contains stop and add the 1 bits <= stop of that
-/// word. Very dense leaves are mostly in the same or in the
-/// next word, hence we count the next word branchfree, a
-/// loop would cause many branch mispredictions.
+/// array. word_count_ is the number of 1 bits in the words
+/// before word_idx_. Very dense leaves are mostly in the same
+/// or the next word, hence we count the next word branchfree.
 ///
 ALWAYS_INLINE uint64_t Sieve::SIEVE_COUNT_SIEVE_DEFAULT(uint64_t stop)
 {
@@ -108,7 +105,7 @@ ALWAYS_INLINE uint64_t Sieve::SIEVE_COUNT_SIEVE_DEFAULT(uint64_t stop)
   // Branchfree computation of:
   // if (i < stop_idx)
   //   cnt += popcnt64(sieve[i++]);
-  cnt += popcnt64(sieve[i] & -(i < stop_idx));
+  cnt += popcnt64(sieve[i]) * (i < stop_idx);
   i += (i < stop_idx);
 
   NO_UNROLL_LOOP
@@ -178,7 +175,7 @@ ALWAYS_INLINE uint64_t Sieve::count_sieve_avx2(uint64_t stop)
   // Branchfree computation of:
   // if (i < stop_idx)
   //   cnt += popcnt64(sieve[i++]);
-  cnt += _mm_popcnt_u64(sieve[i] & -(i < stop_idx));
+  cnt += _mm_popcnt_u64(sieve[i]) * (i < stop_idx);
   i += (i < stop_idx);
 
   NO_UNROLL_LOOP
@@ -247,7 +244,7 @@ ALWAYS_INLINE uint64_t Sieve::count_sieve_avx512(uint64_t stop)
   // Branchfree computation of:
   // if (i < stop_idx)
   //   cnt += popcnt64(sieve[i++]);
-  cnt += _mm_popcnt_u64(sieve[i] & -(i < stop_idx));
+  cnt += _mm_popcnt_u64(sieve[i]) * (i < stop_idx);
   i += (i < stop_idx);
 
   NO_UNROLL_LOOP
@@ -316,7 +313,7 @@ ALWAYS_INLINE uint64_t Sieve::count_sieve_arm_sve(uint64_t stop)
   // Branchfree computation of:
   // if (i < stop_idx)
   //   cnt += popcnt64(sieve[i++]);
-  cnt += popcnt64(sieve[i] & -(i < stop_idx));
+  cnt += popcnt64(sieve[i]) * (i < stop_idx);
   i += (i < stop_idx);
 
   NO_UNROLL_LOOP

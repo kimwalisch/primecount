@@ -9,7 +9,7 @@
 ///        Sieve.cpp. Hence, "count_start_stop.hpp" is only
 ///        included in Sieve.cpp. The Sieve::count(start, stop)
 ///        methods defined in this file are called much less
-///        frequently than the Sieve::count(stop) methods. Hence,
+///        frequently than the count_counter(stop) methods. Hence,
 ///        the Sieve::count(start, stop) methods have not been
 ///        annotated using ALWAYS_INLINE.
 ///
