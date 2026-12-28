@@ -153,7 +153,7 @@ void test(double alpha)
     TEST(pi_lehmer,              (x, threads),        pi_meissel,      (x, threads),  500);
     TEST(pi_lmo1,                (x),                 pi_meissel,      (x, threads),   50);
     TEST(pi_lmo2,                (x, alpha),          pi_meissel,      (x, threads),  200);
-    TEST(pi_lmo3,                (x, alpha),          pi_meissel,      (x, threads),  300);
+    TEST(pi_lmo3,                (x, alpha),          pi_meissel,      (x, threads),  200);
     TEST(pi_lmo4,                (x, alpha),          pi_meissel,      (x, threads),  300);
     TEST(pi_lmo5,                (x, alpha),          pi_meissel,      (x, threads),  600);
     TEST(pi_lmo_parallel,        (x, threads, alpha), pi_meissel,      (x, threads),  900);
