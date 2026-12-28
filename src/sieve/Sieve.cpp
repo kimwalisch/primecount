@@ -226,7 +226,7 @@ CountMethod Sieve::init_prefix_sums(int64_t leaves, int64_t max_stop)
 
   // count_sieve() is faster for very dense leaves, which are
   // mostly in the same or the next sieve word. On average it
-  // counts fewer than 128 / 240 words per leaf. But with more
+  // advances fewer than 128 / 240 words per leaf. But with more
   // than 4 leaves per number, most leaves repeat the previous
   // position, for which count_counter() returns early.
   if (leaf_dist < 128 && uint64_t(leaves) <= stop * 4)
