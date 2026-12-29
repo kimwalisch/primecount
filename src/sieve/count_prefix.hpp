@@ -6,7 +6,7 @@
 ///        e.g. Lagarias-Miller-Odlyzko, Deleglise-Rivat, Gourdon).
 ///
 ///        The Sieve::count_prefix(stop) methods defined in this file
-///        use the prefix sums of init_prefix_sums(), one per 8
+///        use the prefix sums of init_count_method(), one per 8
 ///        counters. These methods are called very frequently.
 ///        Therefore, they have all been annotated using ALWAYS_INLINE.
 ///
@@ -280,7 +280,7 @@
 namespace primecount {
 
 /// Count 1 bits inside [0, stop] using the prefix sums of
-/// init_prefix_sums(). Use the fastest algorithm supported
+/// init_count_method(). Use the fastest algorithm supported
 /// by the compiler flags without runtime CPUID checks.
 ///
 ALWAYS_INLINE uint64_t Sieve::count_prefix(uint64_t stop) const

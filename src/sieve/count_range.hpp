@@ -1,16 +1,16 @@
 ///
-/// @file  count_start_stop.hpp
+/// @file  count_range.hpp
 /// @brief Highly optimized methods to count the number of 1 bits
 ///        in the sieve array in the special leaves algorithm
 ///        (used in the combinatorial prime counting algorithms
 ///        e.g. Lagarias-Miller-Odlyzko, Deleglise-Rivat, Gourdon).
 ///
 ///        The methods defined in this file are only called from
-///        Sieve.cpp. Hence, "count_start_stop.hpp" is only
-///        included in Sieve.cpp. The Sieve::count(start, stop)
+///        Sieve.cpp. Hence, "count_range.hpp" is only included in
+///        Sieve.cpp. The Sieve::count_range(start, stop)
 ///        methods defined in this file are called much less
 ///        frequently than the count_counter(stop) methods. Hence,
-///        the Sieve::count(start, stop) methods have not been
+///        the Sieve::count_range(start, stop) methods have not been
 ///        annotated using ALWAYS_INLINE.
 ///
 ///        In-depth description of this algorithm:
@@ -22,8 +22,8 @@
 /// file in the top level directory.
 ///
 
-#ifndef COUNT_START_STOP_HPP
-#define COUNT_START_STOP_HPP
+#ifndef COUNT_RANGE_HPP
+#define COUNT_RANGE_HPP
 
 #include "Sieve.hpp"
 #include "count_simd.hpp"
@@ -45,19 +45,19 @@
 namespace primecount {
 
 /// Count 1 bits inside [start, stop]
-uint64_t Sieve::count(uint64_t start, uint64_t stop) const
+uint64_t Sieve::count_range(uint64_t start, uint64_t stop) const
 {
   #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
     if (cpu_supports_avx512_vpopcnt)
-      return count_avx512(start, stop);
+      return count_range_avx512(start, stop);
   #endif
 
   #if defined(ENABLE_MULTIARCH_ARM_SVE)
     if (cpu_supports_sve)
-      return count_arm_sve(start, stop);
+      return count_range_arm_sve(start, stop);
   #endif
 
-  return SIEVE_COUNT_DEFAULT(start, stop);
+  return SIEVE_COUNT_RANGE_DEFAULT(start, stop);
 }
 
 /// Count 1 bits inside [start, stop].
@@ -65,12 +65,12 @@ uint64_t Sieve::count(uint64_t start, uint64_t stop) const
 /// hence we simply count the number of unsieved elements
 /// by linearly iterating over the sieve array.
 ///
-uint64_t Sieve::SIEVE_COUNT_DEFAULT(uint64_t start, uint64_t stop) const
+uint64_t Sieve::SIEVE_COUNT_RANGE_DEFAULT(uint64_t start, uint64_t stop) const
 {
   if (start > stop)
     return 0;
 
-  SIEVE_COUNT_KERNEL_DEFAULT(start, stop);
+  SIEVE_COUNT_RANGE_KERNEL_DEFAULT(start, stop);
   return cnt;
 }
 
@@ -82,12 +82,12 @@ uint64_t Sieve::SIEVE_COUNT_DEFAULT(uint64_t start, uint64_t stop) const
 /// by linearly iterating over the sieve array.
 ///
 PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-uint64_t Sieve::count_avx512(uint64_t start, uint64_t stop) const
+uint64_t Sieve::count_range_avx512(uint64_t start, uint64_t stop) const
 {
   if (start > stop)
     return 0;
 
-  SIEVE_COUNT_AVX512(start, stop);
+  SIEVE_COUNT_RANGE_AVX512(start, stop);
   return cnt;
 }
 
@@ -101,12 +101,12 @@ uint64_t Sieve::count_avx512(uint64_t start, uint64_t stop) const
 /// by linearly iterating over the sieve array.
 ///
 PRIMECOUNT_TARGET_ENTRY("+sve")
-uint64_t Sieve::count_arm_sve(uint64_t start, uint64_t stop) const
+uint64_t Sieve::count_range_arm_sve(uint64_t start, uint64_t stop) const
 {
   if (start > stop)
     return 0;
 
-  SIEVE_COUNT_ARM_SVE(start, stop);
+  SIEVE_COUNT_RANGE_ARM_SVE(start, stop);
   return cnt;
 }
 

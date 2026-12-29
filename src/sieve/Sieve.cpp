@@ -36,7 +36,7 @@
 
 #include "Sieve.hpp"
 #include "lookup_tables.hpp"
-#include "count_start_stop.hpp"
+#include "count_range.hpp"
 
 #include <imath.hpp>
 #include <int128_t.hpp>
@@ -91,7 +91,7 @@ Sieve::Sieve(uint64_t low,
 void Sieve::allocate_counter(uint64_t segment_size, double leaf_dist)
 {
   // The factor 5.66 is a tuning parameter. Larger counters speed
-  // up init_prefix_sums() but slow down count_prefix(), and
+  // up init_count_method() but slow down count_prefix(), and
   // count_counter() is then selected more and count_block()
   // less often.
   counter_.dist = uint64_t(std::sqrt(leaf_dist) * 5.66);
@@ -117,7 +117,7 @@ void Sieve::allocate_counter(uint64_t segment_size, double leaf_dist)
   counter_size_ = ceil_div(segment_size, counter_.dist);
   counter_.prefix.resize(counter_size_);
 
-  // init_prefix_sums() and count_prefix() read whole groups
+  // init_count_method() and count_prefix() read whole groups
   // of 8 counters, possibly past the end of the counter array
   // (the counters after stop are ignored). Hence we pad
   // the counter array's capacity (not its size) with 8
@@ -171,7 +171,7 @@ void Sieve::reset_counter()
   prev_stop_ = 0;
   count_ = 0;
   word_idx_ = 0;
-  word_count_ = 0;
+  word_sum_ = 0;
   counter_.i = 0;
   counter_.sum = 0;
   counter_.stop = counter_.dist;
@@ -189,7 +189,7 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
   {
     uint64_t stop = start + counter_.dist - 1;
     stop = min(stop, max_stop);
-    uint64_t cnt = count(start, stop);
+    uint64_t cnt = count_range(start, stop);
     uint64_t byte_index = start / 30;
     uint64_t i = byte_index >> counter_.log2_dist;
 
@@ -210,7 +210,7 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
 /// leaves <= 0 we use count_counter() and max_stop may be
 /// negative.
 ///
-CountMethod Sieve::init_prefix_sums(int64_t leaves, int64_t max_stop)
+CountMethod Sieve::init_count_method(int64_t leaves, int64_t max_stop)
 {
   if (leaves <= 0)
     return IS_COUNT_COUNTER;
@@ -224,13 +224,13 @@ CountMethod Sieve::init_prefix_sums(int64_t leaves, int64_t max_stop)
   uint64_t log2_blocks = counter_.log2_dist - 6;
   uint64_t sum = 0;
 
-  // count_sieve() is faster for very dense leaves, which are
+  // count_scan() is faster for very dense leaves, which are
   // mostly in the same or the next sieve word. On average it
   // advances fewer than 128 / 240 words per leaf. But with more
   // than 4 leaves per number, most leaves repeat the previous
   // position, for which count_counter() returns early.
   if (leaf_dist < 128 && uint64_t(leaves) <= stop * 4)
-    return IS_COUNT_SIEVE;
+    return IS_COUNT_SCAN;
 
   // count_counter() is faster for dense leaves. count_prefix()
   // reads all B = counter_.dist / 1920 blocks of a counter for

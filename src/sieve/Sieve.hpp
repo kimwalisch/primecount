@@ -48,19 +48,23 @@
 
 namespace primecount {
 
-/// Counting method selected by Sieve::init_prefix_sums() for
+/// Counting method selected by Sieve::init_count_method() for
 /// the leaves of the current sieving prime. Checking it for
 /// each leaf is slow, as compilers often fail to move these
 /// checks out of the loop. Hence D(x), S2_hard(x) and
 /// pi_lmo(x) use one loop per counting method. These loops
 /// are in NOINLINE functions to reduce register pressure.
 ///
+/// count_counter() and count_scan() keep separate state, so
+/// D(x) can mix them for the same sieving prime. Their stop
+/// values must not decrease until the next cross_off_count().
+///
 enum CountMethod
 {
   IS_COUNT_COUNTER = 0,
   IS_COUNT_BLOCK = 1,
   IS_COUNT_PREFIX = 2,
-  IS_COUNT_SIEVE = 3
+  IS_COUNT_SCAN = 3
 };
 
 class Sieve
@@ -68,12 +72,12 @@ class Sieve
 public:
   Sieve(uint64_t low, uint64_t segment_size, uint64_t primes_size, double leaf_dist);
   uint64_t count_counter(uint64_t stop);
-  uint64_t count_sieve(uint64_t stop);
-  uint64_t count(uint64_t start, uint64_t stop) const;
+  uint64_t count_scan(uint64_t stop);
+  uint64_t count_range(uint64_t start, uint64_t stop) const;
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
   void cross_off_count(uint64_t prime, uint64_t i);
-  CountMethod init_prefix_sums(int64_t leaves, int64_t max_stop);
+  CountMethod init_count_method(int64_t leaves, int64_t max_stop);
   uint64_t count_prefix(uint64_t stop) const;
   uint64_t count_block(uint64_t stop) const;
   static uint64_t align_segment_size(uint64_t size);
@@ -114,10 +118,10 @@ public:
   uint64_t SIEVE_COUNT_COUNTER_DEFAULT(uint64_t stop);
 
   /// Count 1 bits inside [0, stop] without using the counter array
-  uint64_t SIEVE_COUNT_SIEVE_DEFAULT(uint64_t stop);
+  uint64_t SIEVE_COUNT_SCAN_DEFAULT(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
-  uint64_t SIEVE_COUNT_DEFAULT(uint64_t start, uint64_t stop) const;
+  uint64_t SIEVE_COUNT_RANGE_DEFAULT(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   uint64_t SIEVE_COUNT_PREFIX_DEFAULT(uint64_t stop) const;
@@ -132,7 +136,7 @@ public:
 
   /// Count 1 bits inside [0, stop] without using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
-  uint64_t count_sieve_avx2(uint64_t stop);
+  uint64_t count_scan_avx2(uint64_t stop);
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
@@ -150,11 +154,11 @@ public:
 
   /// Count 1 bits inside [0, stop] without using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-  uint64_t count_sieve_avx512(uint64_t stop);
+  uint64_t count_scan_avx512(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-  uint64_t count_avx512(uint64_t start, uint64_t stop) const;
+  uint64_t count_range_avx512(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
@@ -172,11 +176,11 @@ public:
 
   /// Count 1 bits inside [0, stop] without using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
-  uint64_t count_sieve_arm_sve(uint64_t stop);
+  uint64_t count_scan_arm_sve(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ENTRY("+sve")
-  uint64_t count_arm_sve(uint64_t start, uint64_t stop) const;
+  uint64_t count_range_arm_sve(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
@@ -230,7 +234,7 @@ private:
   uint64_t prev_stop_ = 0;
   uint64_t count_ = 0;
   uint64_t word_idx_ = 0;
-  uint64_t word_count_ = 0;
+  uint64_t word_sum_ = 0;
   uint64_t total_count_ = 0;
   uint64_t counter_size_ = 0;
   Vector<uint64_t> sieve_;
@@ -241,11 +245,11 @@ private:
 } // namespace
 
 // These forced inline Sieve::count_counter(),
-// count_sieve(), count_block() and count_prefix()
+// count_scan(), count_block() and count_prefix()
 // methods must be defined in header files that are
 // visible to all translation units that use them.
 #include "count_counter.hpp"
-#include "count_sieve.hpp"
+#include "count_scan.hpp"
 #include "count_block.hpp"
 #include "count_prefix.hpp"
 

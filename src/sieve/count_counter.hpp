@@ -73,7 +73,7 @@ ALWAYS_INLINE uint64_t Sieve::SIEVE_COUNT_COUNTER_DEFAULT(uint64_t stop)
   // (stop - start) < counter_.dist, hence we simply
   // count the remaining number of unsieved elements by
   // linearly iterating over the sieve array.
-  SIEVE_COUNT_KERNEL_DEFAULT(start, stop);
+  SIEVE_COUNT_RANGE_KERNEL_DEFAULT(start, stop);
   count_ += cnt;
 
   return count_;
@@ -113,7 +113,7 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_avx2(uint64_t stop)
   // (stop - start) < counter_.dist, hence we simply
   // count the remaining number of unsieved elements by
   // linearly iterating over the sieve array.
-  SIEVE_COUNT_AVX2(start, stop);
+  SIEVE_COUNT_RANGE_AVX2(start, stop);
   count_ += cnt;
 
   return count_;
@@ -155,7 +155,7 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_avx512(uint64_t stop)
   // (stop - start) < counter_.dist, hence we simply
   // count the remaining number of unsieved elements by
   // linearly iterating over the sieve array.
-  SIEVE_COUNT_AVX512(start, stop);
+  SIEVE_COUNT_RANGE_AVX512(start, stop);
   count_ += cnt;
 
   return count_;
@@ -197,7 +197,7 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_arm_sve(uint64_t stop)
   // (stop - start) < counter_.dist, hence we simply
   // count the remaining number of unsieved elements by
   // linearly iterating over the sieve array.
-  SIEVE_COUNT_ARM_SVE(start, stop);
+  SIEVE_COUNT_RANGE_ARM_SVE(start, stop);
   count_ += cnt;
 
   return count_;

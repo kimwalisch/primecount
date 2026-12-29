@@ -1,6 +1,6 @@
 ///
 /// @file   sieve3.cpp
-/// @brief  Test Sieve::count_counter(stop), count_sieve(stop),
+/// @brief  Test Sieve::count_counter(stop), count_scan(stop),
 ///         count_block(stop) and count_prefix(stop) using counter
 ///         sizes from 64 to 1024 bytes, including their AVX2,
 ///         AVX512 and ARM SVE variants.
@@ -52,7 +52,7 @@ uint64_t count_default(Sieve& sieve, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix(stop)
-       : (method == IS_COUNT_SIEVE)  ? sieve.count_sieve(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan(stop)
                                      : sieve.count_counter(stop);
 }
 
@@ -63,7 +63,7 @@ uint64_t count_avx2(Sieve& sieve, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_avx2(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(stop)
-       : (method == IS_COUNT_SIEVE)  ? sieve.count_sieve_avx2(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx2(stop)
                                      : sieve.count_counter_avx2(stop);
 }
 
@@ -76,7 +76,7 @@ uint64_t count_avx512(Sieve& sieve, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_avx512(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_avx512(stop)
-       : (method == IS_COUNT_SIEVE)  ? sieve.count_sieve_avx512(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx512(stop)
                                      : sieve.count_counter_avx512(stop);
 }
 
@@ -89,7 +89,7 @@ uint64_t count_arm_sve(Sieve& sieve, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_arm_sve(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_arm_sve(stop)
-       : (method == IS_COUNT_SIEVE)  ? sieve.count_sieve_arm_sve(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_arm_sve(stop)
                                      : sieve.count_counter_arm_sve(stop);
 }
 
@@ -120,17 +120,17 @@ void test(const char* kernel,
     {
       // 0 leaves select count_counter(), 1 leaf selects
       // count_prefix(), 40 leaves select count_block() if
-      // low = 0, 10^4 leaves select count_sieve() and 10^7
+      // low = 0, 10^4 leaves select count_scan() and 10^7
       // leaves (> 4 per number) select count_counter().
       int64_t leaves = (b % 5 == 0) ? 0
                      : (b % 5 == 1) ? 1
                      : (b % 5 == 2) ? 40
                      : (b % 5 == 3) ? 10000
                                     : 10000000;
-      CountMethod method = sieve.init_prefix_sums(leaves, max_stop);
+      CountMethod method = sieve.init_count_method(leaves, max_stop);
       check(leaves != 1 || method == IS_COUNT_PREFIX);
       check(leaves != 40 || low > 0 || method == IS_COUNT_BLOCK);
-      check(leaves != 10000 || method == IS_COUNT_SIEVE);
+      check(leaves != 10000 || method == IS_COUNT_SCAN);
       check(leaves != 10000000 || method == IS_COUNT_COUNTER);
       // Dense leaves must use count_counter() with wide counters
       check(leaves != 40 || low < 210000000000000 || method == IS_COUNT_COUNTER);
@@ -148,7 +148,7 @@ void test(const char* kernel,
 
           if (stop >= next)
           {
-            expected += sieve.count(next, stop);
+            expected += sieve.count_range(next, stop);
             next = stop + 1;
           }
 
