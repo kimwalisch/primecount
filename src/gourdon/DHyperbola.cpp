@@ -283,7 +283,7 @@ ALWAYS_INLINE T D_hyperbola(T xp,
     double threshold = max_i * 32.0 / (max_i + b * 3);
 
     // For short intervals scanning the factor table is more
-    // effiicent than the loop below. It also avoids sorting.
+    // efficient than the loop below. It also avoids sorting.
     if (entries < (max_i - b + 1) * threshold)
       scan_events(b, min_n, max_n, primes, pi, factor_table, events);
     else

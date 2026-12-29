@@ -152,6 +152,10 @@ void test(const char* kernel,
             next = stop + 1;
           }
 
+          // D(x) mixes count_counter() with the other methods
+          if (offset % 240 == 0)
+            check(count_func(sieve, IS_COUNT_COUNTER, stop) == expected);
+
           check(count_func(sieve, method, stop) == expected);
         }
       }

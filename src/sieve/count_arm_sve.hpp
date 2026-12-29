@@ -168,9 +168,9 @@ ALWAYS_INLINE uint64_t Sieve::count_block_arm_sve(uint64_t stop) const
   uint64_t lanes = svcntd();
   const uint64_t* sieve = &sieve_[block * 8];
   svbool_t all = svptrue_b64();
-  svbool_t first = svptrue_pat_b64(SV_VL1);
-  svuint64_t stop_word = svld1_u64(first, &sieve_[word]);
-  svuint64_t stop_mask = svld1_u64(first, &unset_larger[stop % 240]);
+  svbool_t first_lane = svptrue_pat_b64(SV_VL1);
+  svuint64_t stop_word = svld1_u64(first_lane, &sieve_[word]);
+  svuint64_t stop_mask = svld1_u64(first_lane, &unset_larger[stop % 240]);
   svuint64_t stop_bits = svand_u64_x(all, stop_word, stop_mask);
 
   svuint64_t vec0 = svld1_u64(svwhilelt_b64(uint64_t(0), words), sieve);

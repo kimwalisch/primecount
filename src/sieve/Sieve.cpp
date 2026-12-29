@@ -213,7 +213,7 @@ uint64_t Sieve::count_range_entry_arm_sve(uint64_t start, uint64_t stop) const
 #endif
 
 /// Count 1 bits inside [start, stop].
-/// The distance [start, stop] is small here < sqrt(segment_size),
+/// The distance [start, stop] is small here < counter_.dist,
 /// hence we simply count the number of unsieved elements
 /// by linearly iterating over the sieve array. Runtime dispatch
 /// to highly optimized SIMD algorithm if the CPU supports the
