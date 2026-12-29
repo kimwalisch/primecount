@@ -170,15 +170,15 @@ NOINLINE T D_pm_avx512(T xp,
                        const FactorTable& factor,
                        Sieve& sieve)
 {
-  T sum = 0;
-  CountState state = count_state;
-
   // Batch calculate (xp/m - low) to improve CPU pipelining
   for (std::size_t i = 0; i < m_count; i++)
   {
     int64_t m = factor.to_number(m_indexes[i]);
     xpm_low[i] = fast_div64(xp, m) - low;
   }
+
+  T sum = 0;
+  CountState state = count_state;
 
   if (state.method == IS_COUNT_BLOCK)
   {

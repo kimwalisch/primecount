@@ -133,14 +133,14 @@ NOINLINE T D_pm_arm_sve(T xp,
                         const FactorTable& factor,
                         Sieve& sieve)
 {
-  T sum = 0;
-  CountState state = count_state;
-
   // Batch calculate (xp/m - low) to improve CPU pipelining
   if (xp <= UINT64_MAX)
     batch_div_arm_sve(uint64_t(xp), m_indexes, xpm_low, m_count, low);
   else
     batch_div_arm_sve(xp, m_indexes, xpm_low, m_count, low);
+
+  T sum = 0;
+  CountState state = count_state;
 
   if (state.method == IS_COUNT_BLOCK)
   {
