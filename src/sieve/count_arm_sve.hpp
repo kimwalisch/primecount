@@ -218,6 +218,7 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_arm_sve(uint64_t stop) const
 
   // Same loop as in count_prefix_default(),
   // 128-bit SVE counts 8 words per iteration.
+  NO_UNROLL_LOOP
   for (uint64_t i = 0; i < counter_words; i += lanes * 4)
   {
     svuint64_t vec0 = svld1_u64(svwhilelt_b64(i, words), &sieve[i]);

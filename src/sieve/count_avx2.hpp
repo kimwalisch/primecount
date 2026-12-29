@@ -211,6 +211,7 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_avx2(uint64_t stop) const
   __m256i lanes1 = _mm256_setr_epi64x(4, 5, 6, 7);
 
   // Same loop as in count_prefix_default()
+  NO_UNROLL_LOOP
   for (uint64_t i = 0; i < counter_words; i += 8)
   {
     __m256i mask0 = _mm256_cmpgt_epi64(vwords, lanes0);

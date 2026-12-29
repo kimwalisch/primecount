@@ -192,6 +192,7 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_default(uint64_t stop) const
   // >= the stop word. The constant number of iterations avoids
   // branch mispredictions, hence stopping at the stop word
   // is not faster.
+  NO_UNROLL_LOOP
   for (uint64_t i = 0; i < counter_words; i += 8)
   {
     uint64_t n = min(words, 8);

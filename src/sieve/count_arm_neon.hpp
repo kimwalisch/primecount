@@ -204,6 +204,7 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_arm_neon(uint64_t stop) const
   vcnt = vaddw_u16(vcnt, vpaddl_u8(stop_cnt));
 
   // Same loop as in count_prefix_default()
+  NO_UNROLL_LOOP
   for (uint64_t i = 0; i < counter_words; i += 8)
   {
     uint64_t n = min(words, 8);

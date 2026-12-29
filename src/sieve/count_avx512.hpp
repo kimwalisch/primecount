@@ -198,6 +198,7 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_avx512(uint64_t stop) const
   __m512i vwords = _mm512_set1_epi64(words);
 
   // Same loop as in count_prefix_default()
+  NO_UNROLL_LOOP
   for (uint64_t i = 0; i < counter_words; i += 8)
   {
     __mmask8 mask = _mm512_cmpgt_epi64_mask(vwords, lanes);
