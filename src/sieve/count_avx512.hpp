@@ -137,6 +137,7 @@ ALWAYS_INLINE uint64_t Sieve::count_scan_avx512(uint64_t stop)
   i += (i < stop_idx);
 
   NO_UNROLL_LOOP
+  NO_VECTORIZE_LOOP
   while (i < stop_idx)
     cnt += _mm_popcnt_u64(sieve[i++]);
 
