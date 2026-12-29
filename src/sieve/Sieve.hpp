@@ -37,14 +37,50 @@
 #ifndef SIEVE_HPP
 #define SIEVE_HPP
 
-#include "count_simd.hpp"
-
 #include <cpu_arch_macros.hpp>
 #include <macros.hpp>
 #include <Vector.hpp>
 
 #include <stdint.h>
 #include <algorithm>
+
+// Fastest count methods supported by the compiler flags
+#if defined(ENABLE_AVX512_VPOPCNT)
+  #define COUNT_DEFAULT_HEADER "count_avx512.hpp"
+  #define COUNT_RANGE_DEFAULT count_range_avx512
+  #define COUNT_COUNTER_DEFAULT count_counter_avx512
+  #define COUNT_SCAN_DEFAULT count_scan_avx512
+  #define COUNT_BLOCK_DEFAULT count_block_avx512
+  #define COUNT_PREFIX_DEFAULT count_prefix_avx512
+#elif defined(ENABLE_AVX2)
+  #define COUNT_DEFAULT_HEADER "count_avx2.hpp"
+  #define COUNT_RANGE_DEFAULT count_range_avx2
+  #define COUNT_COUNTER_DEFAULT count_counter_avx2
+  #define COUNT_SCAN_DEFAULT count_scan_avx2
+  #define COUNT_BLOCK_DEFAULT count_block_avx2
+  #define COUNT_PREFIX_DEFAULT count_prefix_avx2
+#elif defined(ENABLE_ARM_SVE)
+  #define COUNT_DEFAULT_HEADER "count_arm_sve.hpp"
+  #define COUNT_RANGE_DEFAULT count_range_arm_sve
+  #define COUNT_COUNTER_DEFAULT count_counter_arm_sve
+  #define COUNT_SCAN_DEFAULT count_scan_arm_sve
+  #define COUNT_BLOCK_DEFAULT count_block_arm_sve
+  #define COUNT_PREFIX_DEFAULT count_prefix_arm_sve
+#elif defined(ENABLE_ARM_NEON)
+  #define COUNT_DEFAULT_HEADER "count_arm_neon.hpp"
+  #define COUNT_RANGE_DEFAULT count_range_arm_neon
+  #define COUNT_COUNTER_DEFAULT count_counter_arm_neon
+  #define COUNT_SCAN_DEFAULT count_scan_arm_neon
+  #define COUNT_BLOCK_DEFAULT count_block_arm_neon
+  #define COUNT_PREFIX_DEFAULT count_prefix_arm_neon
+#else
+  #define COUNT_DEFAULT_HEADER "count_default.hpp"
+  #define COUNT_RANGE_DEFAULT count_range_default
+  #define COUNT_COUNTER_DEFAULT count_counter_default
+  #define COUNT_SCAN_DEFAULT count_scan_default
+  #define COUNT_BLOCK_DEFAULT count_block_default
+  #define COUNT_PREFIX_DEFAULT count_prefix_default
+#endif
 
 namespace primecount {
 
@@ -71,20 +107,54 @@ class Sieve
 {
 public:
   Sieve(uint64_t low, uint64_t segment_size, uint64_t primes_size, double leaf_dist);
-  uint64_t count_counter(uint64_t stop);
-  uint64_t count_scan(uint64_t stop);
   uint64_t count_range(uint64_t start, uint64_t stop) const;
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
   void cross_off_count(uint64_t prime, uint64_t i);
   CountMethod init_count_method(int64_t leaves, int64_t max_stop);
-  uint64_t count_prefix(uint64_t stop) const;
-  uint64_t count_block(uint64_t stop) const;
   static uint64_t align_segment_size(uint64_t size);
 
   uint64_t get_total_count() const
   {
     return total_count_;
+  }
+
+  /// Count 1 bits inside [0, stop] using the counter array.
+  /// Use the fastest algorithm supported by the compiler
+  /// flags without runtime CPUID checks.
+  ///
+  ALWAYS_INLINE uint64_t count_counter(uint64_t stop)
+  {
+    return COUNT_COUNTER_DEFAULT(stop);
+  }
+
+  /// Count 1 bits inside [0, stop] without using the counter
+  /// array. Use the fastest algorithm supported by the
+  /// compiler flags without runtime CPUID checks.
+  ///
+  ALWAYS_INLINE uint64_t count_scan(uint64_t stop)
+  {
+    return COUNT_SCAN_DEFAULT(stop);
+  }
+
+  /// Count 1 bits inside [0, stop] using the prefix sums of
+  /// init_count_method(), one per 64-byte block. Use the
+  /// fastest algorithm supported by the compiler flags
+  /// without runtime CPUID checks.
+  ///
+  ALWAYS_INLINE uint64_t count_block(uint64_t stop) const
+  {
+    return COUNT_BLOCK_DEFAULT(stop);
+  }
+
+  /// Count 1 bits inside [0, stop] using the prefix sums of
+  /// init_count_method(), one per 8 counters. Use the
+  /// fastest algorithm supported by the compiler flags
+  /// without runtime CPUID checks.
+  ///
+  ALWAYS_INLINE uint64_t count_prefix(uint64_t stop) const
+  {
+    return COUNT_PREFIX_DEFAULT(stop);
   }
 
   template <typename T>
@@ -115,19 +185,19 @@ public:
   }
 
   /// Count 1 bits inside [0, stop] using the counter array
-  uint64_t SIEVE_COUNT_COUNTER_DEFAULT(uint64_t stop);
+  uint64_t COUNT_COUNTER_DEFAULT(uint64_t stop);
 
   /// Count 1 bits inside [0, stop] without using the counter array
-  uint64_t SIEVE_COUNT_SCAN_DEFAULT(uint64_t stop);
+  uint64_t COUNT_SCAN_DEFAULT(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
-  uint64_t SIEVE_COUNT_RANGE_DEFAULT(uint64_t start, uint64_t stop) const;
+  uint64_t COUNT_RANGE_DEFAULT(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
-  uint64_t SIEVE_COUNT_PREFIX_DEFAULT(uint64_t stop) const;
+  uint64_t COUNT_PREFIX_DEFAULT(uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(1) using prefix sums
-  uint64_t SIEVE_COUNT_BLOCK_DEFAULT(uint64_t stop) const;
+  uint64_t COUNT_BLOCK_DEFAULT(uint64_t stop) const;
 
 #if defined(ENABLE_MULTIARCH_AVX2)
   /// Count 1 bits inside [0, stop] using the counter array
@@ -137,6 +207,10 @@ public:
   /// Count 1 bits inside [0, stop] without using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
   uint64_t count_scan_avx2(uint64_t stop);
+
+  /// Count 1 bits inside [start, stop]
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+  uint64_t count_range_avx2(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
@@ -157,7 +231,7 @@ public:
   uint64_t count_scan_avx512(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
-  PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+  PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
   uint64_t count_range_avx512(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
@@ -179,7 +253,7 @@ public:
   uint64_t count_scan_arm_sve(uint64_t stop);
 
   /// Count 1 bits inside [start, stop]
-  PRIMECOUNT_TARGET_ENTRY("+sve")
+  PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
   uint64_t count_range_arm_sve(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
@@ -244,13 +318,22 @@ private:
 
 } // namespace
 
-// These forced inline Sieve::count_counter(),
-// count_scan(), count_block() and count_prefix()
-// methods must be defined in header files that are
-// visible to all translation units that use them.
-#include "count_counter.hpp"
-#include "count_scan.hpp"
-#include "count_block.hpp"
-#include "count_prefix.hpp"
+// The forced inline Sieve count methods must be
+// defined in header files that are visible to all
+// translation units that use them.
+#if defined(ENABLE_MULTIARCH_AVX2)
+  #include "count_avx2.hpp"
+#endif
+
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+  #include "count_avx512.hpp"
+#endif
+
+#if defined(ENABLE_MULTIARCH_ARM_SVE)
+  #include "count_arm_sve.hpp"
+#endif
+
+// Fastest count methods supported by the compiler flags
+#include COUNT_DEFAULT_HEADER
 
 #endif

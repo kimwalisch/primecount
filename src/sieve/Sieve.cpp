@@ -36,7 +36,6 @@
 
 #include "Sieve.hpp"
 #include "lookup_tables.hpp"
-#include "count_range.hpp"
 
 #include <imath.hpp>
 #include <int128_t.hpp>
@@ -46,6 +45,44 @@
 #include <stdint.h>
 #include <algorithm>
 #include <cmath>
+
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+  #include <cpu_supports_avx512_vpopcnt.hpp>
+#endif
+
+#if defined(ENABLE_MULTIARCH_ARM_SVE)
+  #include <cpu_supports_arm_sve.hpp>
+#endif
+
+namespace {
+
+using namespace primecount;
+
+// The forced inline SIMD count methods must not be called
+// from scalar code, hence Sieve::count_range() calls them
+// using the functions below.
+
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+
+PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+uint64_t count_range_entry_avx512(const Sieve& sieve, uint64_t start, uint64_t stop)
+{
+  return sieve.count_range_avx512(start, stop);
+}
+
+#endif
+
+#if defined(ENABLE_MULTIARCH_ARM_SVE)
+
+PRIMECOUNT_TARGET_ENTRY("+sve")
+uint64_t count_range_entry_arm_sve(const Sieve& sieve, uint64_t start, uint64_t stop)
+{
+  return sieve.count_range_arm_sve(start, stop);
+}
+
+#endif
+
+} // namespace
 
 namespace primecount {
 
@@ -175,6 +212,31 @@ void Sieve::reset_counter()
   counter_.i = 0;
   counter_.sum = 0;
   counter_.stop = counter_.dist;
+}
+
+/// Count 1 bits inside [start, stop].
+/// The distance [start, stop] is small here < sqrt(segment_size),
+/// hence we simply count the number of unsieved elements
+/// by linearly iterating over the sieve array. Runtime dispatch
+/// to highly optimized SIMD algorithm if the CPU supports the
+/// required instruction set.
+///
+uint64_t Sieve::count_range(uint64_t start, uint64_t stop) const
+{
+  if (start > stop)
+    return 0;
+
+  #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+    if (cpu_supports_avx512_vpopcnt)
+      return count_range_entry_avx512(*this, start, stop);
+  #endif
+
+  #if defined(ENABLE_MULTIARCH_ARM_SVE)
+    if (cpu_supports_sve)
+      return count_range_entry_arm_sve(*this, start, stop);
+  #endif
+
+  return COUNT_RANGE_DEFAULT(start, stop);
 }
 
 void Sieve::init_counter(uint64_t low, uint64_t high)
