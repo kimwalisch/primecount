@@ -4,7 +4,7 @@
 ///         multiples of a prime from the sieve array and updates
 ///         the total count of unsieved elements by the number of
 ///         multiples that have been crossed off for the first
-///         time. Also tests Sieve::count(stop) and
+///         time. Also tests Sieve::count_counter(stop) and
 ///         Sieve::get_total_count().
 ///
 /// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
@@ -68,7 +68,7 @@ int main()
       uint64_t prev_count = sieve.get_total_count();
       sieve.cross_off_count(primes[i], i);
       cnt1 = prev_count - sieve.get_total_count();
-      total1 = sieve.count(high - 1);
+      total1 = sieve.count_counter(high - 1);
     }
 
     for (uint64_t j = primes[i]; j < high; j += primes[i])
@@ -85,7 +85,7 @@ int main()
       std::cout << "sieve.cross_off_count(" << i << ", " << primes[i] << ") = " << cnt1;
       check(cnt1 == cnt2);
 
-      std::cout << "sieve.count(" << high - 1 << ") = " << total1;
+      std::cout << "sieve.count_counter(" << high - 1 << ") = " << total1;
       check((total1 == total2) && (total2 == sieve.get_total_count()));
     }
   }

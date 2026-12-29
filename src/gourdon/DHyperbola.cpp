@@ -221,7 +221,7 @@ void scan_events(int64_t b,
 /// The other n (events) are q*r with p <= q <= r and weight
 /// a_p(n) + c_p(n) = 1 if q = p or q = r, else 2. They are processed
 /// in decreasing n, i.e. increasing positions X/n, as required by
-/// sieve.count() and the incremental E_p computation.
+/// sieve.count_counter() and the incremental E_p computation.
 ///
 template <typename T, typename Primes, typename Factor>
 ALWAYS_INLINE T D_hyperbola(T xp,
@@ -253,13 +253,13 @@ ALWAYS_INLINE T D_hyperbola(T xp,
 
   if (query_low <= xpy && xpy < high)
   {
-    int64_t phi_xpy = phi + sieve.count(xpy - low);
+    int64_t phi_xpy = phi + sieve.count_counter(xpy - low);
     sum -= T(phi_xpy) * mertens_y;
   }
 
   if (query_low <= sqrt_xp && sqrt_xp < high)
   {
-    int64_t phi_sqrt_xp = phi + sieve.count(sqrt_xp - low);
+    int64_t phi_sqrt_xp = phi + sieve.count_counter(sqrt_xp - low);
     sum += T(phi_sqrt_xp) * (phi_sqrt_xp - phi_minus_mertens(sqrt_xp, p, b, pi));
   }
 
@@ -283,7 +283,7 @@ ALWAYS_INLINE T D_hyperbola(T xp,
     double threshold = max_i * 32.0 / (max_i + b * 3);
 
     // For short intervals scanning the factor table is more
-    // effiicent than the loop below. It also avoids sorting.
+    // efficient than the loop below. It also avoids sorting.
     if (entries < (max_i - b + 1) * threshold)
       scan_events(b, min_n, max_n, primes, pi, factor_table, events);
     else
@@ -324,7 +324,7 @@ ALWAYS_INLINE T D_hyperbola(T xp,
     for (const SemiprimeEvent& event : events)
     {
       t = fast_div64(xp, event.n);
-      int64_t phi_t = phi + sieve.count(t - low);
+      int64_t phi_t = phi + sieve.count_counter(t - low);
       sum -= event.weight * phi_t;
 
       // Compute phi_minus_mertens(t) by incrementally updating

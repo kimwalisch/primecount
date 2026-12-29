@@ -147,11 +147,20 @@ NOINLINE T D_pm_arm_neon(T xp,
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
   }
+  else if (count_method == IS_COUNT_SCAN)
+  {
+    for (std::size_t i = 0; i < m_count; i++)
+    {
+      int64_t count = sieve.count_scan(xpm_low[i]);
+      int64_t phi_xpm = phi_b + count;
+      sum -= factor.mu(m_indexes[i]) * phi_xpm;
+    }
+  }
   else
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
-      int64_t count = sieve.count(xpm_low[i]);
+      int64_t count = sieve.count_counter(xpm_low[i]);
       int64_t phi_xpm = phi_b + count;
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
@@ -195,12 +204,22 @@ NOINLINE T D_pq_arm_neon(T xp,
       sum += phi_xpq;
     }
   }
+  else if (count_method == IS_COUNT_SCAN)
+  {
+    for (; primes[l] > min_m; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_scan(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
   else
   {
     for (; primes[l] > min_m; l--)
     {
       int64_t xpq = fast_div64(xp, primes[l]);
-      int64_t count = sieve.count(xpq - low);
+      int64_t count = sieve.count_counter(xpq - low);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }
@@ -295,7 +314,7 @@ T D_thread_arm_neon(T x,
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
       int64_t leaves = (max_m - min_m) / 2;
-      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
+      auto count_method = sieve.init_count_method(leaves, max_stop);
 
       int64_t encoded_prime = FactorTable::encode(b);
       int64_t m = max_m;
@@ -402,7 +421,7 @@ T D_thread_arm_neon(T x,
 
       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       int64_t leaves = l - pi[min_m];
-      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
+      auto count_method = sieve.init_count_method(leaves, max_stop);
 
       sum += D_pq_arm_neon(xp, low, phi[b], l, min_m, count_method, primes, sieve);
       phi[b] += sieve.get_total_count();

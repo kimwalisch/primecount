@@ -91,6 +91,21 @@ NOINLINE T S2_hard_pm(T xp,
       }
     }
   }
+  else if (count_method == IS_COUNT_SCAN)
+  {
+    for (int64_t m = max_m; m > min_m; m--)
+    {
+      // mu(m) != 0 && lpf(m) > prime
+      if (factor[m] > encoded_prime)
+      {
+        int64_t xpm = fast_div64(xp, factor.to_number(m));
+        int64_t count = sieve.count_scan(xpm - low);
+        int64_t phi_xpm = phi_b + count;
+        int64_t mu_m = factor.mu(m);
+        sum -= mu_m * phi_xpm;
+      }
+    }
+  }
   else
   {
     for (int64_t m = max_m; m > min_m; m--)
@@ -99,7 +114,7 @@ NOINLINE T S2_hard_pm(T xp,
       if (factor[m] > encoded_prime)
       {
         int64_t xpm = fast_div64(xp, factor.to_number(m));
-        int64_t count = sieve.count(xpm - low);
+        int64_t count = sieve.count_counter(xpm - low);
         int64_t phi_xpm = phi_b + count;
         int64_t mu_m = factor.mu(m);
         sum -= mu_m * phi_xpm;
@@ -145,12 +160,22 @@ NOINLINE T S2_hard_pq(T xp,
       sum += phi_xpq;
     }
   }
+  else if (count_method == IS_COUNT_SCAN)
+  {
+    for (; primes[l] > min_hard; l--)
+    {
+      int64_t xpq = fast_div64(xp, primes[l]);
+      int64_t count = sieve.count_scan(xpq - low);
+      int64_t phi_xpq = phi_b + count;
+      sum += phi_xpq;
+    }
+  }
   else
   {
     for (; primes[l] > min_hard; l--)
     {
       int64_t xpq = fast_div64(xp, primes[l]);
-      int64_t count = sieve.count(xpq - low);
+      int64_t count = sieve.count_counter(xpq - low);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }
@@ -227,7 +252,7 @@ T S2_hard_thread(T x,
       max_m = factor.to_index(max_m);
       int64_t leaves = (max_m - min_m) / 2;
       int64_t encoded_prime = factor.encode(b);
-      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
+      auto count_method = sieve.init_count_method(leaves, max_stop);
 
       sum += S2_hard_pm(xp, low, phi[b], min_m, max_m, encoded_prime, count_method, factor, sieve);
       phi[b] += sieve.get_total_count();
@@ -253,7 +278,7 @@ T S2_hard_thread(T x,
 
       int64_t max_stop = min(fast_div(xp, min_hard + 1), high - 1) - low;
       int64_t leaves = l - pi[min_hard];
-      auto count_method = sieve.init_prefix_sums(leaves, max_stop);
+      auto count_method = sieve.init_count_method(leaves, max_stop);
 
       sum += S2_hard_pq(xp, low, phi[b], l, min_hard, count_method, primes, sieve);
       phi[b] += sieve.get_total_count();

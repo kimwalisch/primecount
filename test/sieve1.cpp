@@ -2,7 +2,7 @@
 /// @file   sieve1.cpp
 /// @brief  Test primecount's highly optimized modulo 30 sieve
 ///         of Eratosthenes implementation, specifically
-///         Sieve::cross_off() and Sieve::count(low, high).
+///         Sieve::cross_off() and Sieve::count_range(start, stop).
 ///
 /// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
 ///
@@ -74,8 +74,8 @@ int main()
       for (uint64_t j = start; j <= stop; j++)
         count += sieve2[j];
 
-      std::cout << "sieve.count(" << start << ", " << stop << ") = " << sieve.count(start, stop);
-      check(count == sieve.count(start, stop));
+      std::cout << "sieve.count_range(" << start << ", " << stop << ") = " << sieve.count_range(start, stop);
+      check(count == sieve.count_range(start, stop));
     }
   }
 
