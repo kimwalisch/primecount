@@ -234,6 +234,10 @@ public:
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
   uint64_t count_range_avx512(uint64_t start, uint64_t stop) const;
 
+  /// Count 1 bits inside [start, stop], callable from scalar code
+  PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+  uint64_t count_range_entry_avx512(uint64_t start, uint64_t stop) const;
+
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
   uint64_t count_prefix_avx512(uint64_t stop) const;
@@ -255,6 +259,10 @@ public:
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
   uint64_t count_range_arm_sve(uint64_t start, uint64_t stop) const;
+
+  /// Count 1 bits inside [start, stop], callable from scalar code
+  PRIMECOUNT_TARGET_ENTRY("+sve")
+  uint64_t count_range_entry_arm_sve(uint64_t start, uint64_t stop) const;
 
   /// Count 1 bits inside [0, stop] in O(counter distance) using prefix sums
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")

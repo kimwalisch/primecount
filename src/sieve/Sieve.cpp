@@ -54,36 +54,6 @@
   #include <cpu_supports_arm_sve.hpp>
 #endif
 
-namespace {
-
-using namespace primecount;
-
-// The forced inline SIMD count methods must not be called
-// from scalar code, hence Sieve::count_range() calls them
-// using the functions below.
-
-#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
-
-PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-uint64_t count_range_entry_avx512(const Sieve& sieve, uint64_t start, uint64_t stop)
-{
-  return sieve.count_range_avx512(start, stop);
-}
-
-#endif
-
-#if defined(ENABLE_MULTIARCH_ARM_SVE)
-
-PRIMECOUNT_TARGET_ENTRY("+sve")
-uint64_t count_range_entry_arm_sve(const Sieve& sieve, uint64_t start, uint64_t stop)
-{
-  return sieve.count_range_arm_sve(start, stop);
-}
-
-#endif
-
-} // namespace
-
 namespace primecount {
 
 Sieve::Sieve(uint64_t low,
@@ -214,6 +184,34 @@ void Sieve::reset_counter()
   counter_.stop = counter_.dist;
 }
 
+#if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+
+/// Count 1 bits inside [start, stop] using AVX512.
+/// count_range() calls this method, as scalar code must
+/// not call the forced inline count_range_avx512().
+///
+PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
+uint64_t Sieve::count_range_entry_avx512(uint64_t start, uint64_t stop) const
+{
+  return count_range_avx512(start, stop);
+}
+
+#endif
+
+#if defined(ENABLE_MULTIARCH_ARM_SVE)
+
+/// Count 1 bits inside [start, stop] using ARM SVE.
+/// count_range() calls this method, as scalar code must
+/// not call the forced inline count_range_arm_sve().
+///
+PRIMECOUNT_TARGET_ENTRY("+sve")
+uint64_t Sieve::count_range_entry_arm_sve(uint64_t start, uint64_t stop) const
+{
+  return count_range_arm_sve(start, stop);
+}
+
+#endif
+
 /// Count 1 bits inside [start, stop].
 /// The distance [start, stop] is small here < sqrt(segment_size),
 /// hence we simply count the number of unsieved elements
@@ -228,12 +226,12 @@ uint64_t Sieve::count_range(uint64_t start, uint64_t stop) const
 
   #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
     if (cpu_supports_avx512_vpopcnt)
-      return count_range_entry_avx512(*this, start, stop);
+      return count_range_entry_avx512(start, stop);
   #endif
 
   #if defined(ENABLE_MULTIARCH_ARM_SVE)
     if (cpu_supports_sve)
-      return count_range_entry_arm_sve(*this, start, stop);
+      return count_range_entry_arm_sve(start, stop);
   #endif
 
   return COUNT_RANGE_DEFAULT(start, stop);
