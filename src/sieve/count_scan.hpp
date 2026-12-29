@@ -62,12 +62,57 @@
 
 /// ARM NEON /////////////////////////////////////////////////////////
 
-/// Count 1 bits inside [0, stop] using ARM NEON. On ARM64,
-/// popcnt64() compiles to the NEON cnt instruction, hence we
-/// use the POPCNT64 kernel.
+/// Count 1 bits inside [0, stop] using ARM NEON. We count the
+/// next word and the stop word using one vector, the next word
+/// is added branchfree as in the POPCNT64 kernel. The rare
+/// scans of more words count 2 words per iteration. Setting
+/// i = stop_idx only after these scans (word_idx_ = i) saves
+/// an instruction per leaf in the common case.
 ///
 #define SIEVE_COUNT_SCAN_ARM_NEON(stop) \
-  SIEVE_COUNT_SCAN_POPCNT64(stop)
+  ASSERT(stop < segment_size()); \
+  uint64_t stop_idx = stop / 240; \
+  uint64_t i = word_idx_; \
+  uint64_t cnt = word_sum_; \
+  ASSERT(i <= stop_idx); \
+  const uint64_t* sieve = sieve_.data(); \
+  uint64x1_t next_word = vld1_u64(&sieve[i]); \
+  uint64x1_t stop_word = vld1_u64(&sieve[stop_idx]); \
+  uint64x1_t stop_mask = vld1_u64(&unset_larger[stop % 240]); \
+  uint64x2_t vec = vcombine_u64(next_word, vand_u64(stop_word, stop_mask)); \
+  uint8x16_t cnt8 = vcntq_u8(vreinterpretq_u8_u64(vec)); \
+  uint16x8_t cnt16 = vpaddlq_u8(cnt8); \
+  uint32x4_t cnt32 = vpaddlq_u16(cnt16); \
+  uint64x2_t vcnt = vpaddlq_u32(cnt32); \
+  \
+  /* Branchfree computation of: */ \
+  /* if (i < stop_idx) */ \
+  /*   cnt += popcnt64(sieve[i++]); */ \
+  cnt += vgetq_lane_u64(vcnt, 0) * (i < stop_idx); \
+  i += (i < stop_idx); \
+  \
+  if (i < stop_idx) \
+  { \
+    /* Compute this for loop using ARM NEON. */ \
+    /* for (; i < stop_idx; i++) */ \
+    /*   cnt += popcnt64(sieve[i]); */ \
+    NO_UNROLL_LOOP \
+    for (; i + 2 <= stop_idx; i += 2) \
+    { \
+      vec = vld1q_u64(&sieve[i]); \
+      cnt += vaddlvq_u8(vcntq_u8(vreinterpretq_u8_u64(vec))); \
+    } \
+    /* Branchfree computation of: */ \
+    /* if (i < stop_idx) */ \
+    /*   cnt += popcnt64(sieve[i]); */ \
+    uint64x1_t last_word = vld1_u64(&sieve[i]); \
+    cnt += vaddv_u8(vcnt_u8(vreinterpret_u8_u64(last_word))) * (i < stop_idx); \
+    i = stop_idx; \
+  } \
+  \
+  word_idx_ = i; \
+  word_sum_ = cnt; \
+  cnt += vgetq_lane_u64(vcnt, 1);
 
 /// ARM SVE //////////////////////////////////////////////////////////
 
