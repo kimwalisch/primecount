@@ -131,9 +131,9 @@ ALWAYS_INLINE uint64_t Sieve::count_scan_default(uint64_t stop)
 /// Count 1 bits inside [0, stop] using POPCNT64. The result is
 /// the sum of: prefix[block] (the 1 bits of all previous
 /// blocks), the words of the block that precede the stop word
-/// and the bits <= stop of the stop word. We always count all
-/// 8 words of the block using masks, as a loop over word % 8
-/// words would cause branch mispredictions.
+/// (at most 7) and the bits <= stop of the stop word. We always
+/// count the first 7 words of the block using masks, as a loop
+/// over word % 8 words would cause branch mispredictions.
 ///
 ALWAYS_INLINE uint64_t Sieve::count_block_default(uint64_t stop) const
 {
@@ -151,7 +151,6 @@ ALWAYS_INLINE uint64_t Sieve::count_block_default(uint64_t stop) const
   cnt += popcnt64(sieve[4] & mask[4]);
   cnt += popcnt64(sieve[5] & mask[5]);
   cnt += popcnt64(sieve[6] & mask[6]);
-  cnt += popcnt64(sieve[7] & mask[7]);
   cnt += popcnt64(sieve_[word] & unset_larger[stop % 240]);
 
   return cnt;
