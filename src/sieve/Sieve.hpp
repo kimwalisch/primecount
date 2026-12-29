@@ -91,16 +91,33 @@ namespace primecount {
 /// pi_lmo(x) use one loop per counting method. These loops
 /// are in NOINLINE functions to reduce register pressure.
 ///
-/// count_counter() and count_scan() share their state, so
-/// D(x) can mix them for the same sieving prime. Their stop
-/// values must not decrease until the next cross_off_count().
-///
 enum CountMethod
 {
   IS_COUNT_BLOCK = 0,
   IS_COUNT_PREFIX = 1,
   IS_COUNT_SCAN = 2,
   IS_COUNT_COUNTER = 3
+};
+
+/// Counting method for the leaves of the current sieving prime
+/// and current position of count_counter() and count_scan().
+/// Each sieving prime needs a new CountState in each segment,
+/// and the stop values must not decrease. Leaf loops must use
+/// a local CountState, which compilers can keep in registers.
+/// A CountState parameter, even if passed by value, may be
+/// updated in memory for each leaf.
+///
+struct CountState
+{
+  CountState(CountMethod count_method)
+    : method(count_method)
+  { }
+
+  CountMethod method;
+  uint64_t word_idx = 0;
+  uint64_t word_sum = 0;
+  uint64_t counter_idx = 0;
+  uint64_t counter_sum = 0;
 };
 
 class Sieve
@@ -111,7 +128,7 @@ public:
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
   void cross_off_count(uint64_t prime, uint64_t i);
-  CountMethod init_count_method(int64_t leaves, int64_t max_stop);
+  CountState init_count_method(int64_t leaves, int64_t max_stop);
   static uint64_t align_segment_size(uint64_t size);
 
   uint64_t get_total_count() const
@@ -123,18 +140,18 @@ public:
   /// Use the fastest algorithm supported by the compiler
   /// flags without runtime CPUID checks.
   ///
-  ALWAYS_INLINE uint64_t count_counter(uint64_t stop)
+  ALWAYS_INLINE uint64_t count_counter(uint64_t stop, CountState& state) const
   {
-    return COUNT_COUNTER_DEFAULT(stop);
+    return COUNT_COUNTER_DEFAULT(stop, state);
   }
 
   /// Count 1 bits inside [0, stop] without using the counter
   /// array. Use the fastest algorithm supported by the
   /// compiler flags without runtime CPUID checks.
   ///
-  ALWAYS_INLINE uint64_t count_scan(uint64_t stop)
+  ALWAYS_INLINE uint64_t count_scan(uint64_t stop, CountState& state) const
   {
-    return COUNT_SCAN_DEFAULT(stop);
+    return COUNT_SCAN_DEFAULT(stop, state);
   }
 
   /// Count 1 bits inside [0, stop] using the prefix sums of
@@ -185,10 +202,10 @@ public:
   }
 
   /// Count 1 bits inside [0, stop] using the counter array
-  uint64_t COUNT_COUNTER_DEFAULT(uint64_t stop);
+  uint64_t COUNT_COUNTER_DEFAULT(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [0, stop] without using the counter array
-  uint64_t COUNT_SCAN_DEFAULT(uint64_t stop);
+  uint64_t COUNT_SCAN_DEFAULT(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [start, stop]
   uint64_t COUNT_RANGE_DEFAULT(uint64_t start, uint64_t stop) const;
@@ -202,11 +219,11 @@ public:
 #if defined(ENABLE_MULTIARCH_AVX2)
   /// Count 1 bits inside [0, stop] using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
-  uint64_t count_counter_avx2(uint64_t stop);
+  uint64_t count_counter_avx2(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [0, stop] without using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
-  uint64_t count_scan_avx2(uint64_t stop);
+  uint64_t count_scan_avx2(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
@@ -224,11 +241,11 @@ public:
 #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
   /// Count 1 bits inside [0, stop] using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-  uint64_t count_counter_avx512(uint64_t stop);
+  uint64_t count_counter_avx512(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [0, stop] without using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-  uint64_t count_scan_avx512(uint64_t stop);
+  uint64_t count_scan_avx512(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ATTRIBUTE("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
@@ -250,11 +267,11 @@ public:
 #if defined(ENABLE_MULTIARCH_ARM_SVE)
   /// Count 1 bits inside [0, stop] using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
-  uint64_t count_counter_arm_sve(uint64_t stop);
+  uint64_t count_counter_arm_sve(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [0, stop] without using the counter array
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
-  uint64_t count_scan_arm_sve(uint64_t stop);
+  uint64_t count_scan_arm_sve(uint64_t stop, CountState& state) const;
 
   /// Count 1 bits inside [start, stop]
   PRIMECOUNT_TARGET_ATTRIBUTE("+sve")
@@ -276,7 +293,6 @@ public:
 private:
   void add(uint64_t prime, uint64_t i);
   void allocate_counter(uint64_t segment_size, double leaf_dist);
-  void reset_counter();
   void resize_sieve(uint64_t low, uint64_t high);
   uint64_t pre_sieve(uint64_t max_i, uint64_t low);
   uint64_t segment_size() const;
@@ -293,11 +309,8 @@ private:
 
   struct Counter
   {
-    uint64_t stop = 0;
     uint64_t dist = 0;
     uint64_t log2_dist = 0;
-    uint64_t sum = 0;
-    uint64_t i = 0;
     Vector<uint32_t> counter;
     Vector<uint32_t> prefix;
 
@@ -313,8 +326,6 @@ private:
   };
 
   uint64_t start_ = 0;
-  uint64_t word_idx_ = 0;
-  uint64_t word_sum_ = 0;
   uint64_t total_count_ = 0;
   uint64_t counter_size_ = 0;
   Vector<uint64_t> sieve_;

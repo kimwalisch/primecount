@@ -85,9 +85,11 @@ ALWAYS_INLINE uint64_t Sieve::count_range_arm_neon(uint64_t start, uint64_t stop
 }
 
 /// Count 1 bits inside [0, stop] using the counter array
-ALWAYS_INLINE uint64_t Sieve::count_counter_arm_neon(uint64_t stop)
+ALWAYS_INLINE uint64_t Sieve::count_counter_arm_neon(uint64_t stop, CountState& state) const
 {
   ASSERT(stop < segment_size());
+  uint64_t shift = counter_.log2_dist - 3;
+  uint64_t stop_counter = (stop / 240) >> shift;
 
   // Quickly count the number of unsieved elements (in
   // the sieve array) up to the counter that contains the
@@ -96,28 +98,27 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_arm_neon(uint64_t stop)
   // interval: [i * counter_.dist, (i + 1) * counter_.dist[.
   NO_UNROLL_LOOP
   NO_VECTORIZE_LOOP
-  while (counter_.stop <= stop)
+  while (state.counter_idx < stop_counter)
   {
-    counter_.stop += counter_.dist;
-    counter_.sum += counter_[counter_.i++];
-    word_idx_ = counter_.i << (counter_.log2_dist - 3);
-    word_sum_ = counter_.sum;
+    state.counter_sum += counter_[state.counter_idx++];
+    state.word_idx = state.counter_idx << shift;
+    state.word_sum = state.counter_sum;
   }
 
   // The remaining words up to the stop word are inside
   // the counter that contains the stop number, hence we
   // count them by linearly iterating over the sieve array.
-  return count_scan_arm_neon(stop);
+  return count_scan_arm_neon(stop, state);
 }
 
 /// Count 1 bits inside [0, stop] without using the counter array
-ALWAYS_INLINE uint64_t Sieve::count_scan_arm_neon(uint64_t stop)
+ALWAYS_INLINE uint64_t Sieve::count_scan_arm_neon(uint64_t stop, CountState& state) const
 {
   ASSERT(stop < segment_size());
   uint64_t stop_idx = stop / 240;
   uint64_t stop_mask = unset_larger[stop % 240];
-  uint64_t i = word_idx_;
-  uint64_t cnt = word_sum_;
+  uint64_t i = state.word_idx;
+  uint64_t cnt = state.word_sum;
   ASSERT(i <= stop_idx);
   const uint64_t* sieve = sieve_.data();
 
@@ -132,8 +133,8 @@ ALWAYS_INLINE uint64_t Sieve::count_scan_arm_neon(uint64_t stop)
   while (i < stop_idx)
     cnt += popcnt64(sieve[i++]);
 
-  word_idx_ = i;
-  word_sum_ = cnt;
+  state.word_idx = i;
+  state.word_sum = cnt;
 
   return cnt + popcnt64(sieve[stop_idx] & stop_mask);
 }

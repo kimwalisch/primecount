@@ -173,15 +173,6 @@ void Sieve::resize_sieve(uint64_t low, uint64_t high)
   }
 }
 
-void Sieve::reset_counter()
-{
-  word_idx_ = 0;
-  word_sum_ = 0;
-  counter_.i = 0;
-  counter_.sum = 0;
-  counter_.stop = counter_.dist;
-}
-
 #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
 
 /// Count 1 bits inside [start, stop] using AVX512.
@@ -237,7 +228,6 @@ uint64_t Sieve::count_range(uint64_t start, uint64_t stop) const
 
 void Sieve::init_counter(uint64_t low, uint64_t high)
 {
-  reset_counter();
   total_count_ = 0;
 
   uint64_t start = 0;
@@ -268,7 +258,7 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
 /// leaves <= 0 we use count_counter() and max_stop may be
 /// negative.
 ///
-CountMethod Sieve::init_count_method(int64_t leaves, int64_t max_stop)
+CountState Sieve::init_count_method(int64_t leaves, int64_t max_stop)
 {
   if (leaves <= 0)
     return IS_COUNT_COUNTER;
@@ -640,8 +630,6 @@ void Sieve::cross_off(uint64_t prime, uint64_t i)
 ///
 void Sieve::cross_off_count(uint64_t prime, uint64_t i)
 {
-  reset_counter();
-
   if (i >= primeState_.size())
     add(prime, i);
 

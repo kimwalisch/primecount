@@ -250,16 +250,17 @@ ALWAYS_INLINE T D_hyperbola(T xp,
   int64_t query_low = max(low, square);
   max_m = min(max_m, xpy);
   T sum = 0;
+  CountState state(IS_COUNT_COUNTER);
 
   if (query_low <= xpy && xpy < high)
   {
-    int64_t phi_xpy = phi + sieve.count_counter(xpy - low);
+    int64_t phi_xpy = phi + sieve.count_counter(xpy - low, state);
     sum -= T(phi_xpy) * mertens_y;
   }
 
   if (query_low <= sqrt_xp && sqrt_xp < high)
   {
-    int64_t phi_sqrt_xp = phi + sieve.count_counter(sqrt_xp - low);
+    int64_t phi_sqrt_xp = phi + sieve.count_counter(sqrt_xp - low, state);
     sum += T(phi_sqrt_xp) * (phi_sqrt_xp - phi_minus_mertens(sqrt_xp, p, b, pi));
   }
 
@@ -324,7 +325,7 @@ ALWAYS_INLINE T D_hyperbola(T xp,
     for (const SemiprimeEvent& event : events)
     {
       t = fast_div64(xp, event.n);
-      int64_t phi_t = phi + sieve.count_counter(t - low);
+      int64_t phi_t = phi + sieve.count_counter(t - low, state);
       sum -= event.weight * phi_t;
 
       // Compute phi_minus_mertens(t) by incrementally updating
