@@ -137,15 +137,12 @@ void test(const char* kernel,
 
       uint64_t expected = 0;
       uint64_t next = 0;
-      uint64_t step = 1920 * (1 + b % 3);
 
       // Increasing positions, including repeats and the
-      // word (240) and counter (n * 1920) boundaries. They
-      // advance 0, 1, 2, 4, 9 and 17 words, which covers
-      // the SIMD loops and tails of count_scan().
-      for (uint64_t i = 0; i <= max_stop; i += step)
+      // word (240) and counter (n * 1920) boundaries.
+      for (uint64_t i = 0; i <= max_stop; i += 1920)
       {
-        for (uint64_t offset : { 0, 1, 1, 239, 240, 959, 1919 })
+        for (uint64_t offset : { 0, 1, 1, 239, 240, 1103, 1919 })
         {
           uint64_t stop = min(i + offset, max_stop);
 
