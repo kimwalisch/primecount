@@ -137,10 +137,13 @@ void test(const char* kernel,
 
       uint64_t expected = 0;
       uint64_t next = 0;
+      uint64_t step = 1920 * (1 + b % 3);
 
       // Increasing positions, including repeats and the
-      // word (240) and counter (n * 1920) boundaries.
-      for (uint64_t i = 0; i <= max_stop; i += 1920)
+      // word (240) and counter (n * 1920) boundaries. Steps
+      // of 2 and 3 counters advance up to 17 words, which
+      // covers the AVX512 and ARM SVE count_scan() loops.
+      for (uint64_t i = 0; i <= max_stop; i += step)
       {
         for (uint64_t offset : { 0, 1, 1, 239, 240, 1103, 1919 })
         {
