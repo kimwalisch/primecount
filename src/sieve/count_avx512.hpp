@@ -83,37 +83,27 @@ ALWAYS_INLINE uint64_t Sieve::count_range_avx512(uint64_t start, uint64_t stop) 
 #endif
 ALWAYS_INLINE uint64_t Sieve::count_counter_avx512(uint64_t stop)
 {
-  ASSERT(stop >= prev_stop_);
-  uint64_t start = prev_stop_ + 1;
-  prev_stop_ = stop;
-
-  if (start > stop)
-    return count_;
+  ASSERT(stop < segment_size());
 
   // Quickly count the number of unsieved elements (in
-  // the sieve array) up to a value that is close to
-  // the stop number i.e. (stop - start) < counter_.dist.
-  // We do this using the counter array, each element
-  // of the counter array contains the number of
-  // unsieved elements in the interval:
-  // [i * counter_.dist, (i + 1) * counter_.dist[.
+  // the sieve array) up to the counter that contains the
+  // stop number. Each element of the counter array
+  // contains the number of unsieved elements in the
+  // interval: [i * counter_.dist, (i + 1) * counter_.dist[.
   NO_UNROLL_LOOP
   NO_VECTORIZE_LOOP
   while (counter_.stop <= stop)
   {
-    start = counter_.stop;
     counter_.stop += counter_.dist;
     counter_.sum += counter_[counter_.i++];
-    count_ = counter_.sum;
+    word_idx_ = counter_.i << (counter_.log2_dist - 3);
+    word_sum_ = counter_.sum;
   }
 
-  // Here the remaining distance is relatively small i.e.
-  // (stop - start) < counter_.dist, hence we simply
-  // count the remaining number of unsieved elements by
-  // linearly iterating over the sieve array.
-  count_ += count_range_avx512(start, stop);
-
-  return count_;
+  // The remaining words up to the stop word are inside
+  // the counter that contains the stop number, hence we
+  // count them by linearly iterating over the sieve array.
+  return count_scan_avx512(stop);
 }
 
 /// Count 1 bits inside [0, stop] without using the counter array

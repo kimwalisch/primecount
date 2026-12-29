@@ -91,7 +91,7 @@ namespace primecount {
 /// pi_lmo(x) use one loop per counting method. These loops
 /// are in NOINLINE functions to reduce register pressure.
 ///
-/// count_counter() and count_scan() keep separate state, so
+/// count_counter() and count_scan() share their state, so
 /// D(x) can mix them for the same sieving prime. Their stop
 /// values must not decrease until the next cross_off_count().
 ///
@@ -313,8 +313,6 @@ private:
   };
 
   uint64_t start_ = 0;
-  uint64_t prev_stop_ = 0;
-  uint64_t count_ = 0;
   uint64_t word_idx_ = 0;
   uint64_t word_sum_ = 0;
   uint64_t total_count_ = 0;
