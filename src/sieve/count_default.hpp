@@ -105,6 +105,7 @@ ALWAYS_INLINE uint64_t Sieve::count_scan_default(uint64_t stop)
 {
   ASSERT(stop < segment_size());
   uint64_t stop_idx = stop / 240;
+  uint64_t stop_mask = unset_larger[stop % 240];
   uint64_t i = word_idx_;
   uint64_t cnt = word_sum_;
   ASSERT(i <= stop_idx);
@@ -123,7 +124,7 @@ ALWAYS_INLINE uint64_t Sieve::count_scan_default(uint64_t stop)
   word_idx_ = i;
   word_sum_ = cnt;
 
-  return cnt + popcnt64(sieve[stop_idx] & unset_larger[stop % 240]);
+  return cnt + popcnt64(sieve[stop_idx] & stop_mask);
 }
 
 /// Count 1 bits inside [0, stop] using POPCNT64. The result is

@@ -97,10 +97,10 @@ namespace primecount {
 ///
 enum CountMethod
 {
-  IS_COUNT_COUNTER = 0,
-  IS_COUNT_BLOCK = 1,
-  IS_COUNT_PREFIX = 2,
-  IS_COUNT_SCAN = 3
+  IS_COUNT_BLOCK = 0,
+  IS_COUNT_PREFIX = 1,
+  IS_COUNT_SCAN = 2,
+  IS_COUNT_COUNTER = 3
 };
 
 class Sieve

@@ -1,5 +1,6 @@
 Changes in primecount-9.2, 2026-12-29
 
+* count_*.hpp: Avoid a second division by 240 in count_scan() with GCC, up to 1.01x faster D(x) and pi_lmo(x) on ARM64.
 * count_*.hpp: Use one header per SIMD instruction set, replace the SIEVE_COUNT_* macros with inline methods.
 * count_*.hpp: Add count_scan() which counts very dense hard special leaves without the counter array, 1.07x faster D(x) on ARM64.
 * Sieve.cpp: Size the counters using the leaf distance of the largest sieving prime, up to 1.03x faster D(1e22).
