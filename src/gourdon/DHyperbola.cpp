@@ -250,7 +250,7 @@ ALWAYS_INLINE T D_hyperbola(T xp,
   int64_t query_low = max(low, square);
   max_m = min(max_m, xpy);
   T sum = 0;
-  CountState state(IS_COUNT_COUNTER);
+  CountState state;
 
   if (query_low <= xpy && xpy < high)
   {

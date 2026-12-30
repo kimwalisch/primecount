@@ -56,7 +56,7 @@ NOINLINE T S2_hard_pm(T xp,
                       int64_t max_m,
                       int64_t encoded_prime,
                       const FactorTable& factor,
-                      Sieve& sieve)
+                      const Sieve& sieve)
 {
   T sum = 0;
   CountState state = sieve.countState;
@@ -135,7 +135,7 @@ NOINLINE T S2_hard_pq(T xp,
                       int64_t l,
                       int64_t min_hard,
                       const Primes& primes,
-                      Sieve& sieve)
+                      const Sieve& sieve)
 {
   T sum = 0;
   CountState state = sieve.countState;

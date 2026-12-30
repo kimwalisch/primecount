@@ -57,7 +57,7 @@ NOINLINE int64_t S2_pm(int64_t x,
                        int64_t max_m,
                        const Vector<uint32_t>& lpf,
                        const Vector<int8_t>& mu,
-                       Sieve& sieve)
+                       const Sieve& sieve)
 {
   int64_t sum = 0;
   CountState state = sieve.countState;
@@ -128,7 +128,7 @@ NOINLINE int64_t S2_pq(int64_t x,
                        int64_t l,
                        int64_t min_m,
                        const Vector<uint32_t>& primes,
-                       Sieve& sieve)
+                       const Sieve& sieve)
 {
   int64_t sum = 0;
   CountState state = sieve.countState;

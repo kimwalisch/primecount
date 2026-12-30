@@ -196,7 +196,7 @@ NOINLINE T D_pq_arm_sve(T xp,
                         int64_t l,
                         int64_t min_m,
                         const Primes& primes,
-                        Sieve& sieve)
+                        const Sieve& sieve)
 {
   T sum = 0;
   CountState state = sieve.countState;

@@ -68,7 +68,7 @@ int main()
       uint64_t prev_count = sieve.get_total_count();
       sieve.cross_off_count(primes[i], i);
       cnt1 = prev_count - sieve.get_total_count();
-      CountState state(IS_COUNT_COUNTER);
+      CountState state;
       total1 = sieve.count_counter(high - 1, state);
     }
 

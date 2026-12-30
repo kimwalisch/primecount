@@ -109,11 +109,7 @@ enum CountMethod
 ///
 struct CountState
 {
-  CountState(CountMethod count_method)
-    : method(count_method)
-  { }
-
-  CountMethod method;
+  CountMethod method = IS_COUNT_COUNTER;
   uint64_t word_idx = 0;
   uint64_t word_sum = 0;
   uint64_t counter_idx = 0;
@@ -123,8 +119,9 @@ struct CountState
 class Sieve
 {
 public:
-  /// Initialized by init_count_method()
-  CountState countState = IS_COUNT_COUNTER;
+  /// Initialized by init_count_method(), valid
+  /// until the next cross_off_count().
+  CountState countState;
 
   Sieve(uint64_t low, uint64_t segment_size, uint64_t primes_size, double leaf_dist);
   uint64_t count_range(uint64_t start, uint64_t stop) const;

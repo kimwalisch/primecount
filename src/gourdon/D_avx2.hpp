@@ -193,7 +193,7 @@ NOINLINE T D_pq_avx2(T xp,
                      int64_t l,
                      int64_t min_m,
                      const Primes& primes,
-                     Sieve& sieve)
+                     const Sieve& sieve)
 {
   T sum = 0;
   CountState state = sieve.countState;

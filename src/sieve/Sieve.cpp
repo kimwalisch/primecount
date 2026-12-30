@@ -260,11 +260,10 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
 ///
 void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
 {
+  countState = CountState();
+
   if (leaves <= 0)
-  {
-    countState = IS_COUNT_COUNTER;
     return;
-  }
 
   ASSERT(max_stop >= 0);
   uint64_t stop = max_stop;
@@ -282,7 +281,7 @@ void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
   // position, for which count_counter() is slightly faster.
   if (leaf_dist < 128 && uint64_t(leaves) <= stop * 4)
   {
-    countState = IS_COUNT_SCAN;
+    countState.method = IS_COUNT_SCAN;
     return;
   }
 
@@ -292,10 +291,7 @@ void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
   // estimated number of block reads to 15 per counter interval
   // up to stop, even if the leaves are clustered.
   if (leaf_dist < (128ull << (log2_blocks * 2)))
-  {
-    countState = IS_COUNT_COUNTER;
     return;
-  }
 
   // count_block() requires 64-byte counters and one prefix
   // sum per counter, i.e. one addition per 64-byte block.
@@ -309,7 +305,7 @@ void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
       sum += counter_[i];
     }
 
-    countState = IS_COUNT_BLOCK;
+    countState.method = IS_COUNT_BLOCK;
     return;
   }
 
@@ -326,7 +322,7 @@ void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
     sum += group_sum;
   }
 
-  countState = IS_COUNT_PREFIX;
+  countState.method = IS_COUNT_PREFIX;
 }
 
 /// Add a sieving prime to the sieve.
