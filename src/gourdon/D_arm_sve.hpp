@@ -167,6 +167,7 @@ NOINLINE T D_pm_arm_sve(T xp,
       int64_t phi_xpm = phi_b + count;
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
+    sieve.countState = state;
   }
   else
   {
@@ -176,9 +177,9 @@ NOINLINE T D_pm_arm_sve(T xp,
       int64_t phi_xpm = phi_b + count;
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
+    sieve.countState = state;
   }
 
-  sieve.countState = state;
   return sum;
 }
 
