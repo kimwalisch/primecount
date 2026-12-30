@@ -102,12 +102,11 @@ enum CountMethod
 /// Counting method for the leaves of the current sieving prime
 /// and current position of count_counter() and count_scan().
 /// Each sieving prime needs a new CountState in each segment,
-/// and the stop values must not decrease. Leaf loops must use
-/// a local copy of Sieve::countState, which compilers can keep
-/// in registers, and copy it back if more leaves of the same
-/// sieving prime are counted afterwards. count_counter()
-/// requires that counter_stop, the end of the current
-/// counter, is initialized to Sieve::get_counter_dist().
+/// see Sieve::new_count_state(), and the stop values must not
+/// decrease. Leaf loops must use a local copy of
+/// Sieve::countState, which compilers can keep in registers,
+/// and copy it back if more leaves of the same sieving prime
+/// are counted afterwards.
 ///
 struct CountState
 {
@@ -134,9 +133,14 @@ public:
   void init_count_method(int64_t leaves, int64_t max_stop);
   static uint64_t align_segment_size(uint64_t size);
 
-  uint64_t get_counter_dist() const
+  /// Returns the initial state of count_counter()
+  /// and count_scan() for a new sieving prime.
+  ///
+  CountState new_count_state() const
   {
-    return counter_.dist;
+    CountState state;
+    state.counter_stop = counter_.dist;
+    return state;
   }
 
   uint64_t get_total_count() const

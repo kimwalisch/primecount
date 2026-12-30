@@ -260,8 +260,7 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
 ///
 void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
 {
-  countState = CountState();
-  countState.counter_stop = counter_.dist;
+  countState = new_count_state();
 
   if (leaves <= 0)
     return;
