@@ -105,13 +105,16 @@ enum CountMethod
 /// and the stop values must not decrease. Leaf loops must use
 /// a local copy of Sieve::countState, which compilers can keep
 /// in registers, and copy it back if more leaves of the same
-/// sieving prime are counted afterwards.
+/// sieving prime are counted afterwards. count_counter()
+/// requires that counter_stop, the end of the current
+/// counter, is initialized to Sieve::get_counter_dist().
 ///
 struct CountState
 {
   CountMethod method = IS_COUNT_COUNTER;
   uint64_t word_idx = 0;
   uint64_t word_sum = 0;
+  uint64_t counter_stop = 0;
   uint64_t counter_idx = 0;
   uint64_t counter_sum = 0;
 };
@@ -130,6 +133,11 @@ public:
   void cross_off_count(uint64_t prime, uint64_t i);
   void init_count_method(int64_t leaves, int64_t max_stop);
   static uint64_t align_segment_size(uint64_t size);
+
+  uint64_t get_counter_dist() const
+  {
+    return counter_.dist;
+  }
 
   uint64_t get_total_count() const
   {

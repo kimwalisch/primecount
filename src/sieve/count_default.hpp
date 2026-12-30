@@ -65,7 +65,6 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_default(uint64_t stop, CountState& s
 {
   ASSERT(stop < segment_size());
   uint64_t shift = counter_.log2_dist - 3;
-  uint64_t stop_counter = (stop / 240) >> shift;
 
   // Quickly count the number of unsieved elements (in
   // the sieve array) up to the counter that contains the
@@ -74,9 +73,10 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_default(uint64_t stop, CountState& s
   // interval: [i * counter_.dist, (i + 1) * counter_.dist[.
   NO_UNROLL_LOOP
   NO_VECTORIZE_LOOP
-  while (state.counter_idx < stop_counter)
+  while (state.counter_stop <= stop)
   {
     state.counter_sum += counter_[state.counter_idx++];
+    state.counter_stop += counter_.dist;
     state.word_idx = state.counter_idx << shift;
     state.word_sum = state.counter_sum;
   }

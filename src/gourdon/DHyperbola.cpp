@@ -251,6 +251,7 @@ ALWAYS_INLINE T D_hyperbola(T xp,
   max_m = min(max_m, xpy);
   T sum = 0;
   CountState state;
+  state.counter_stop = sieve.get_counter_dist();
 
   if (query_low <= xpy && xpy < high)
   {
