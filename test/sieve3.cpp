@@ -127,7 +127,8 @@ void test(const char* kernel,
                      : (b % 5 == 2) ? 40
                      : (b % 5 == 3) ? 10000
                                     : 10000000;
-      CountState state = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
+      CountState state = sieve.countState;
       CountMethod method = state.method;
       check(leaves != 1 || method == IS_COUNT_PREFIX);
       check(leaves != 40 || low > 0 || method == IS_COUNT_BLOCK);

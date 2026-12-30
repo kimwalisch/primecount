@@ -55,12 +55,11 @@ NOINLINE T S2_hard_pm(T xp,
                       int64_t min_m,
                       int64_t max_m,
                       int64_t encoded_prime,
-                      const CountState& count_state,
                       const FactorTable& factor,
                       Sieve& sieve)
 {
   T sum = 0;
-  CountState state = count_state;
+  CountState state = sieve.countState;
 
   if (state.method == IS_COUNT_BLOCK)
   {
@@ -135,12 +134,11 @@ NOINLINE T S2_hard_pq(T xp,
                       int64_t phi_b,
                       int64_t l,
                       int64_t min_hard,
-                      const CountState& count_state,
                       const Primes& primes,
                       Sieve& sieve)
 {
   T sum = 0;
-  CountState state = count_state;
+  CountState state = sieve.countState;
 
   if (state.method == IS_COUNT_BLOCK)
   {
@@ -254,9 +252,9 @@ T S2_hard_thread(T x,
       max_m = factor.to_index(max_m);
       int64_t leaves = (max_m - min_m) / 2;
       int64_t encoded_prime = factor.encode(b);
-      auto count_state = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
-      sum += S2_hard_pm(xp, low, phi[b], min_m, max_m, encoded_prime, count_state, factor, sieve);
+      sum += S2_hard_pm(xp, low, phi[b], min_m, max_m, encoded_prime, factor, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }
@@ -280,9 +278,9 @@ T S2_hard_thread(T x,
 
       int64_t max_stop = min(fast_div(xp, min_hard + 1), high - 1) - low;
       int64_t leaves = l - pi[min_hard];
-      auto count_state = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
-      sum += S2_hard_pq(xp, low, phi[b], l, min_hard, count_state, primes, sieve);
+      sum += S2_hard_pq(xp, low, phi[b], l, min_hard, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }

@@ -258,10 +258,12 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
 /// leaves <= 0 we use count_counter() and max_stop may be
 /// negative.
 ///
-CountState Sieve::init_count_method(int64_t leaves, int64_t max_stop)
+void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
 {
+  countState = IS_COUNT_COUNTER;
+
   if (leaves <= 0)
-    return IS_COUNT_COUNTER;
+    return;
 
   ASSERT(max_stop >= 0);
   uint64_t stop = max_stop;
@@ -278,7 +280,10 @@ CountState Sieve::init_count_method(int64_t leaves, int64_t max_stop)
   // than 4 leaves per number, most leaves repeat the previous
   // position, for which count_counter() is slightly faster.
   if (leaf_dist < 128 && uint64_t(leaves) <= stop * 4)
-    return IS_COUNT_SCAN;
+  {
+    countState = IS_COUNT_SCAN;
+    return;
+  }
 
   // count_counter() is faster for dense leaves. count_prefix()
   // reads all B = counter_.dist / 1920 blocks of a counter for
@@ -286,7 +291,7 @@ CountState Sieve::init_count_method(int64_t leaves, int64_t max_stop)
   // estimated number of block reads to 15 per counter interval
   // up to stop, even if the leaves are clustered.
   if (leaf_dist < (128ull << (log2_blocks * 2)))
-    return IS_COUNT_COUNTER;
+    return;
 
   // count_block() requires 64-byte counters and one prefix
   // sum per counter, i.e. one addition per 64-byte block.
@@ -300,7 +305,8 @@ CountState Sieve::init_count_method(int64_t leaves, int64_t max_stop)
       sum += counter_[i];
     }
 
-    return IS_COUNT_BLOCK;
+    countState = IS_COUNT_BLOCK;
+    return;
   }
 
   // With a 32-bit sum, GCC turns the additions below into a
@@ -316,7 +322,7 @@ CountState Sieve::init_count_method(int64_t leaves, int64_t max_stop)
     sum += group_sum;
   }
 
-  return IS_COUNT_PREFIX;
+  countState = IS_COUNT_PREFIX;
 }
 
 /// Add a sieving prime to the sieve.

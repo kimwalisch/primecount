@@ -127,7 +127,6 @@ NOINLINE T D_pm_arm_sve(T xp,
                         int64_t low,
                         int64_t phi_b,
                         std::size_t m_count,
-                        CountState& count_state,
                         const Array<Index, 128>& m_indexes,
                         Array<int64_t, 128>& xpm_low,
                         const FactorTable& factor,
@@ -140,7 +139,7 @@ NOINLINE T D_pm_arm_sve(T xp,
     batch_div_arm_sve(xp, m_indexes, xpm_low, m_count, low);
 
   T sum = 0;
-  CountState state = count_state;
+  CountState state = sieve.countState;
 
   if (state.method == IS_COUNT_BLOCK)
   {
@@ -179,7 +178,7 @@ NOINLINE T D_pm_arm_sve(T xp,
     }
   }
 
-  count_state = state;
+  sieve.countState = state;
   return sum;
 }
 
@@ -195,12 +194,11 @@ NOINLINE T D_pq_arm_sve(T xp,
                         int64_t phi_b,
                         int64_t l,
                         int64_t min_m,
-                        const CountState& count_state,
                         const Primes& primes,
                         Sieve& sieve)
 {
   T sum = 0;
-  CountState state = count_state;
+  CountState state = sieve.countState;
 
   if (state.method == IS_COUNT_BLOCK)
   {
@@ -331,7 +329,7 @@ T D_thread_arm_sve(T x,
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
       int64_t leaves = (max_m - min_m) / 2;
-      auto count_state = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
       int64_t encoded_prime = FactorTable::encode(b);
       int64_t m = max_m;
@@ -364,7 +362,7 @@ T D_thread_arm_sve(T x,
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            sum += D_pm_arm_sve(xp, low, phi[b], m_count, count_state, m_indexes32, xpm_low, factor, sieve);
+            sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -387,7 +385,7 @@ T D_thread_arm_sve(T x,
         }
 
         // Process the last few m values
-        sum += D_pm_arm_sve(xp, low, phi[b], m_count, count_state, m_indexes32, xpm_low, factor, sieve);
+        sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
       }
       else // ARM SVE 64-bit
       {
@@ -414,7 +412,7 @@ T D_thread_arm_sve(T x,
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            sum += D_pm_arm_sve(xp, low, phi[b], m_count, count_state, m_indexes64, xpm_low, factor, sieve);
+            sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -437,7 +435,7 @@ T D_thread_arm_sve(T x,
         }
 
         // Process the last few m values
-        sum += D_pm_arm_sve(xp, low, phi[b], m_count, count_state, m_indexes64, xpm_low, factor, sieve);
+        sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
       }
 
       phi[b] += sieve.get_total_count();
@@ -463,9 +461,9 @@ T D_thread_arm_sve(T x,
 
       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       int64_t leaves = l - pi[min_m];
-      auto count_state = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
-      sum += D_pq_arm_sve(xp, low, phi[b], l, min_m, count_state, primes, sieve);
+      sum += D_pq_arm_sve(xp, low, phi[b], l, min_m, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }
