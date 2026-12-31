@@ -113,6 +113,8 @@ struct CountState
   CountMethod method = IS_COUNT_COUNTER;
   uint64_t word_idx = 0;
   uint64_t word_sum = 0;
+  uint64_t prev_stop = 0;
+  uint64_t count = 0;
   uint64_t counter_stop = 0;
   uint64_t counter_idx = 0;
   uint64_t counter_sum = 0;

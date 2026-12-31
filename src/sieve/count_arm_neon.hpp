@@ -87,28 +87,37 @@ ALWAYS_INLINE uint64_t Sieve::count_range_arm_neon(uint64_t start, uint64_t stop
 /// Count 1 bits inside [0, stop] using the counter array
 ALWAYS_INLINE uint64_t Sieve::count_counter_arm_neon(uint64_t stop, CountState& state) const
 {
-  ASSERT(stop < segment_size());
-  uint64_t shift = counter_.log2_dist - 3;
+  ASSERT(stop >= state.prev_stop);
+  uint64_t start = state.prev_stop + 1;
+  state.prev_stop = stop;
+
+  if (start > stop)
+    return state.count;
 
   // Quickly count the number of unsieved elements (in
-  // the sieve array) up to the counter that contains the
-  // stop number. Each element of the counter array
-  // contains the number of unsieved elements in the
-  // interval: [i * counter_.dist, (i + 1) * counter_.dist[.
+  // the sieve array) up to a value that is close to
+  // the stop number i.e. (stop - start) < counter_.dist.
+  // We do this using the counter array, each element
+  // of the counter array contains the number of
+  // unsieved elements in the interval:
+  // [i * counter_.dist, (i + 1) * counter_.dist[.
   NO_UNROLL_LOOP
   NO_VECTORIZE_LOOP
   while (state.counter_stop <= stop)
   {
-    state.counter_sum += counter_[state.counter_idx++];
+    start = state.counter_stop;
     state.counter_stop += counter_.dist;
-    state.word_idx = state.counter_idx << shift;
-    state.word_sum = state.counter_sum;
+    state.counter_sum += counter_[state.counter_idx++];
+    state.count = state.counter_sum;
   }
 
-  // The remaining words up to the stop word are inside
-  // the counter that contains the stop number, hence we
-  // count them by linearly iterating over the sieve array.
-  return count_scan_arm_neon(stop, state);
+  // Here the remaining distance is relatively small i.e.
+  // (stop - start) < counter_.dist, hence we simply
+  // count the remaining number of unsieved elements by
+  // linearly iterating over the sieve array.
+  state.count += count_range_arm_neon(start, stop);
+
+  return state.count;
 }
 
 /// Count 1 bits inside [0, stop] without using the counter array
