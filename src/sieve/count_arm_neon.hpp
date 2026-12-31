@@ -158,12 +158,13 @@ ALWAYS_INLINE uint64_t Sieve::count_block_arm_neon(uint64_t stop) const
 {
   ASSERT(stop < segment_size());
   uint64_t word = stop / 240;
+  uint64_t stop_mod_240 = stop % 240;
   uint64_t block = word / 8;
   const uint64_t* sieve = &sieve_[block * 8];
   const uint64_t* mask = &first_words[8 - word % 8];
-  uint64x1_t stop_word = vld1_u64(&sieve_[word]);
-  uint64x1_t stop_mask = vld1_u64(&unset_larger[stop % 240]);
-  uint8x8_t stop_cnt = vcnt_u8(vreinterpret_u8_u64(vand_u64(stop_word, stop_mask)));
+  uint8x8_t stop_word = vld1_u8((const uint8_t*) &sieve_[word]);
+  uint8x8_t stop_mask = vld1_u8((const uint8_t*) &unset_larger[stop_mod_240]);
+  uint8x8_t stop_cnt = vcnt_u8(vand_u8(stop_word, stop_mask));
 
   uint64x2_t vec0 = vandq_u64(vld1q_u64(&sieve[0]), vld1q_u64(&mask[0]));
   uint64x2_t vec1 = vandq_u64(vld1q_u64(&sieve[2]), vld1q_u64(&mask[2]));
@@ -197,9 +198,9 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_arm_neon(uint64_t stop) const
   const uint32_t* counter = &counter_.counter[c & ~7ull];
   const uint32_t* counter_mask = &first_counters[8 - (c & 7)];
   const uint64_t* sieve = &sieve_[first];
-  uint64x1_t stop_word = vld1_u64(&sieve_[word]);
-  uint64x1_t stop_mask = vld1_u64(&unset_larger[stop % 240]);
-  uint8x8_t stop_cnt = vcnt_u8(vreinterpret_u8_u64(vand_u64(stop_word, stop_mask)));
+  uint8x8_t stop_word = vld1_u8((const uint8_t*) &sieve_[word]);
+  uint8x8_t stop_mask = vld1_u8((const uint8_t*) &unset_larger[stop % 240]);
+  uint8x8_t stop_cnt = vcnt_u8(vand_u8(stop_word, stop_mask));
   uint32x4_t counters0 = vandq_u32(vld1q_u32(&counter[0]), vld1q_u32(&counter_mask[0]));
   uint32x4_t counters1 = vandq_u32(vld1q_u32(&counter[4]), vld1q_u32(&counter_mask[4]));
   uint32x4_t vcnt = vaddq_u32(counters0, counters1);
