@@ -701,6 +701,7 @@ void Sieve::cross_off_count(uint64_t prime, uint64_t i)
     add(prime, i);
 
   uint64_t count = 0;
+  uint64_t total_count = total_count_;
   uint32_t* counter = &counter_[0];
   PrimeState& primeState = primeState_[i];
   uint64_t wheel_index = primeState.wheel_index;
@@ -735,7 +736,7 @@ void Sieve::cross_off_count(uint64_t prime, uint64_t i)
         auto c = (counter_threshold >> counter_log2_dist) - 1; \
         counter[c] -= uint32_t(count); \
         counter_threshold = ((m >> counter_log2_dist) + 1) << counter_log2_dist; \
-        total_count_ -= count; \
+        total_count -= count; \
         count = 0; \
       } \
       count += is_bit; \
@@ -874,7 +875,7 @@ void Sieve::cross_off_count(uint64_t prime, uint64_t i)
 
   uint32_t m32 = uint32_t(m - sieve_bytes);
   primeState.multiple = m32;
-  total_count_ -= count;
+  total_count_ = total_count - count;
 }
 
 } // namespace
