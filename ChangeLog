@@ -12,6 +12,7 @@ Changes in primecount-9.2, 2026-12-31
 * count_avx2.hpp: Add count_counter_avx2() for D(x), avoids the runtime POPCNT check of popcnt64() in multiarch builds.
 * multiarch_avx2.cmake: Disable AVX2 on 32-bit x86, as the AVX2 counting code uses _mm_popcnt_u64().
 * Sieve.cpp: Count the hard special leaves using prefix sums of 64-byte block counters, up to 1.5x faster D(x) and 1.4x faster S2_hard(x).
+* DHyperbola.cpp: Count the semiprime events using the count method selected by init_count_method(), up to 1.02x faster D(x) on ARM64.
 * DHyperbola.cpp: Adapt the factor table scan threshold to the range of candidate primes.
 * DHyperbola.cpp: Filter semiprime indexes in batches to reduce branch mispredictions.
 * DHyperbola.cpp: Scan the factor table for the semiprimes of short intervals, improves scaling for large x.

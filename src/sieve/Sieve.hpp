@@ -104,8 +104,8 @@ enum CountMethod
 /// initializes a new CountState for each sieving prime in each
 /// segment, and the stop values must not decrease. Leaf loops
 /// must use a local copy of Sieve::countState, which compilers
-/// can keep in registers, and copy it back if more leaves of
-/// the same sieving prime are counted afterwards.
+/// can keep in registers, and copy it back if more leaves are
+/// counted before the next init_count_method() call.
 ///
 struct CountState
 {
