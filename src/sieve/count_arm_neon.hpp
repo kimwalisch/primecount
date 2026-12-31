@@ -121,13 +121,13 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_arm_neon(uint64_t stop)
 }
 
 /// Count 1 bits inside [0, stop] without using the counter array
-ALWAYS_INLINE uint64_t Sieve::count_scan_arm_neon(uint64_t stop)
+ALWAYS_INLINE uint64_t Sieve::count_scan_arm_neon(uint64_t stop, CountState& state) const
 {
   ASSERT(stop < segment_size());
   uint64_t stop_idx = stop / 240;
   uint64_t stop_mask = unset_larger[stop % 240];
-  uint64_t i = word_idx_;
-  uint64_t cnt = word_sum_;
+  uint64_t i = state.word_idx;
+  uint64_t cnt = state.word_sum;
   ASSERT(i <= stop_idx);
   const uint64_t* sieve = sieve_.data();
 
@@ -142,8 +142,8 @@ ALWAYS_INLINE uint64_t Sieve::count_scan_arm_neon(uint64_t stop)
   while (i < stop_idx)
     cnt += popcnt64(sieve[i++]);
 
-  word_idx_ = i;
-  word_sum_ = cnt;
+  state.word_idx = i;
+  state.word_sum = cnt;
 
   return cnt + popcnt64(sieve[stop_idx] & stop_mask);
 }

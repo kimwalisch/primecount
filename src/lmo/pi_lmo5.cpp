@@ -52,14 +52,14 @@ NOINLINE int64_t S2_pm(int64_t x,
                        int64_t phi_b,
                        int64_t min_m,
                        int64_t max_m,
-                       CountMethod count_method,
                        const Vector<uint32_t>& lpf,
                        const Vector<int8_t>& mu,
                        Sieve& sieve)
 {
   int64_t sum = 0;
+  CountState state = sieve.countState;
 
-  if (count_method == IS_COUNT_BLOCK)
+  if (state.method == IS_COUNT_BLOCK)
   {
     for (int64_t m = max_m; m > min_m; m--)
     {
@@ -72,7 +72,7 @@ NOINLINE int64_t S2_pm(int64_t x,
       }
     }
   }
-  else if (count_method == IS_COUNT_PREFIX)
+  else if (state.method == IS_COUNT_PREFIX)
   {
     for (int64_t m = max_m; m > min_m; m--)
     {
@@ -85,14 +85,14 @@ NOINLINE int64_t S2_pm(int64_t x,
       }
     }
   }
-  else if (count_method == IS_COUNT_SCAN)
+  else if (state.method == IS_COUNT_SCAN)
   {
     for (int64_t m = max_m; m > min_m; m--)
     {
       if (mu[m] != 0 && lpf[m] > prime)
       {
         int64_t xpm = x / (prime * m);
-        int64_t count = sieve.count_scan(xpm - low);
+        int64_t count = sieve.count_scan(xpm - low, state);
         int64_t phi_xpm = phi_b + count;
         sum -= mu[m] * phi_xpm;
       }
@@ -124,13 +124,13 @@ NOINLINE int64_t S2_pq(int64_t x,
                        int64_t phi_b,
                        int64_t l,
                        int64_t min_m,
-                       CountMethod count_method,
                        const Vector<uint32_t>& primes,
                        Sieve& sieve)
 {
   int64_t sum = 0;
+  CountState state = sieve.countState;
 
-  if (count_method == IS_COUNT_BLOCK)
+  if (state.method == IS_COUNT_BLOCK)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -140,7 +140,7 @@ NOINLINE int64_t S2_pq(int64_t x,
       sum += phi_xpq;
     }
   }
-  else if (count_method == IS_COUNT_PREFIX)
+  else if (state.method == IS_COUNT_PREFIX)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -150,12 +150,12 @@ NOINLINE int64_t S2_pq(int64_t x,
       sum += phi_xpq;
     }
   }
-  else if (count_method == IS_COUNT_SCAN)
+  else if (state.method == IS_COUNT_SCAN)
   {
     for (; primes[l] > min_m; l--)
     {
       int64_t xpq = x / (prime * primes[l]);
-      int64_t count = sieve.count_scan(xpq - low);
+      int64_t count = sieve.count_scan(xpq - low, state);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }
@@ -236,9 +236,9 @@ int64_t S2(int64_t x,
       int64_t min_index = BaseFactorTable::to_index(min_m);
       int64_t max_index = BaseFactorTable::to_index(max_m);
       int64_t leaves = (max_index - min_index) / 2;
-      auto count_method = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
-      s2 += S2_pm(x, prime, low, phi[b], min_m, max_m, count_method, lpf, mu, sieve);
+      s2 += S2_pm(x, prime, low, phi[b], min_m, max_m, lpf, mu, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }
@@ -258,9 +258,9 @@ int64_t S2(int64_t x,
 
       int64_t max_stop = min(x / (prime * (min_m + 1)), high - 1) - low;
       int64_t leaves = l - pi[min(min_m, y)];
-      auto count_method = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
-      s2 += S2_pq(x, prime, low, phi[b], l, min_m, count_method, primes, sieve);
+      s2 += S2_pq(x, prime, low, phi[b], l, min_m, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }

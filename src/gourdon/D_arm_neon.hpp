@@ -114,14 +114,11 @@ NOINLINE T D_pm_arm_neon(T xp,
                          int64_t low,
                          int64_t phi_b,
                          std::size_t m_count,
-                         CountMethod count_method,
                          const Array<Index, 128>& m_indexes,
                          Array<int64_t, 128>& xpm_low,
                          const FactorTable& factor,
                          Sieve& sieve)
 {
-  T sum = 0;
-
   // Batch calculate (xp/m - low) to improve CPU pipelining
   for (std::size_t i = 0; i < m_count; i++)
   {
@@ -129,7 +126,10 @@ NOINLINE T D_pm_arm_neon(T xp,
     xpm_low[i] = fast_div64(xp, m) - low;
   }
 
-  if (count_method == IS_COUNT_BLOCK)
+  T sum = 0;
+  CountState state = sieve.countState;
+
+  if (state.method == IS_COUNT_BLOCK)
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
@@ -138,7 +138,7 @@ NOINLINE T D_pm_arm_neon(T xp,
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
   }
-  else if (count_method == IS_COUNT_PREFIX)
+  else if (state.method == IS_COUNT_PREFIX)
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
@@ -147,14 +147,15 @@ NOINLINE T D_pm_arm_neon(T xp,
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
   }
-  else if (count_method == IS_COUNT_SCAN)
+  else if (state.method == IS_COUNT_SCAN)
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
-      int64_t count = sieve.count_scan(xpm_low[i]);
+      int64_t count = sieve.count_scan(xpm_low[i], state);
       int64_t phi_xpm = phi_b + count;
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
+    sieve.countState = state;
   }
   else
   {
@@ -178,13 +179,13 @@ NOINLINE T D_pq_arm_neon(T xp,
                          int64_t phi_b,
                          int64_t l,
                          int64_t min_m,
-                         CountMethod count_method,
                          const Primes& primes,
                          Sieve& sieve)
 {
   T sum = 0;
+  CountState state = sieve.countState;
 
-  if (count_method == IS_COUNT_BLOCK)
+  if (state.method == IS_COUNT_BLOCK)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -194,7 +195,7 @@ NOINLINE T D_pq_arm_neon(T xp,
       sum += phi_xpq;
     }
   }
-  else if (count_method == IS_COUNT_PREFIX)
+  else if (state.method == IS_COUNT_PREFIX)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -204,12 +205,12 @@ NOINLINE T D_pq_arm_neon(T xp,
       sum += phi_xpq;
     }
   }
-  else if (count_method == IS_COUNT_SCAN)
+  else if (state.method == IS_COUNT_SCAN)
   {
     for (; primes[l] > min_m; l--)
     {
       int64_t xpq = fast_div64(xp, primes[l]);
-      int64_t count = sieve.count_scan(xpq - low);
+      int64_t count = sieve.count_scan(xpq - low, state);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }
@@ -314,7 +315,7 @@ T D_thread_arm_neon(T x,
       min_m = FactorTable::to_index(min_m);
       max_m = FactorTable::to_index(max_m);
       int64_t leaves = (max_m - min_m) / 2;
-      auto count_method = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
       int64_t encoded_prime = FactorTable::encode(b);
       int64_t m = max_m;
@@ -345,7 +346,7 @@ T D_thread_arm_neon(T x,
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            sum += D_pm_arm_neon(xp, low, phi[b], m_count, count_method, m_indexes32, xpm_low, factor, sieve);
+            sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -358,7 +359,7 @@ T D_thread_arm_neon(T x,
         }
 
         // Process the last few m values
-        sum += D_pm_arm_neon(xp, low, phi[b], m_count, count_method, m_indexes32, xpm_low, factor, sieve);
+        sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
       }
       else // Scalar 64-bit
       {
@@ -382,7 +383,7 @@ T D_thread_arm_neon(T x,
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            sum += D_pm_arm_neon(xp, low, phi[b], m_count, count_method, m_indexes64, xpm_low, factor, sieve);
+            sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -395,7 +396,7 @@ T D_thread_arm_neon(T x,
         }
 
         // Process the last few m values
-        sum += D_pm_arm_neon(xp, low, phi[b], m_count, count_method, m_indexes64, xpm_low, factor, sieve);
+        sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
       }
 
       phi[b] += sieve.get_total_count();
@@ -421,9 +422,9 @@ T D_thread_arm_neon(T x,
 
       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
       int64_t leaves = l - pi[min_m];
-      auto count_method = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
 
-      sum += D_pq_arm_neon(xp, low, phi[b], l, min_m, count_method, primes, sieve);
+      sum += D_pq_arm_neon(xp, low, phi[b], l, min_m, primes, sieve);
       phi[b] += sieve.get_total_count();
       sieve.cross_off_count(prime, b);
     }

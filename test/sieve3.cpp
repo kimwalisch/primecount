@@ -37,7 +37,7 @@
 
 using namespace primecount;
 
-using CountFunc = uint64_t (*)(Sieve&, CountMethod, uint64_t);
+using CountFunc = uint64_t (*)(Sieve&, CountState&, CountMethod, uint64_t);
 
 void check(bool OK)
 {
@@ -48,22 +48,22 @@ void check(bool OK)
   }
 }
 
-uint64_t count_default(Sieve& sieve, CountMethod method, uint64_t stop)
+uint64_t count_default(Sieve& sieve, CountState& state, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix(stop)
-       : (method == IS_COUNT_SCAN)   ? sieve.count_scan(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan(stop, state)
                                      : sieve.count_counter(stop);
 }
 
 #if defined(ENABLE_MULTIARCH_AVX2)
 
 PRIMECOUNT_TARGET_ENTRY("avx2,popcnt")
-uint64_t count_avx2(Sieve& sieve, CountMethod method, uint64_t stop)
+uint64_t count_avx2(Sieve& sieve, CountState& state, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_avx2(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(stop)
-       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx2(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx2(stop, state)
                                      : sieve.count_counter_avx2(stop);
 }
 
@@ -72,11 +72,11 @@ uint64_t count_avx2(Sieve& sieve, CountMethod method, uint64_t stop)
 #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
 
 PRIMECOUNT_TARGET_ENTRY("avx512f,avx512bw,avx512vl,avx512vpopcntdq,popcnt")
-uint64_t count_avx512(Sieve& sieve, CountMethod method, uint64_t stop)
+uint64_t count_avx512(Sieve& sieve, CountState& state, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_avx512(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_avx512(stop)
-       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx512(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx512(stop, state)
                                      : sieve.count_counter_avx512(stop);
 }
 
@@ -85,11 +85,11 @@ uint64_t count_avx512(Sieve& sieve, CountMethod method, uint64_t stop)
 #if defined(ENABLE_MULTIARCH_ARM_SVE)
 
 PRIMECOUNT_TARGET_ENTRY("+sve")
-uint64_t count_arm_sve(Sieve& sieve, CountMethod method, uint64_t stop)
+uint64_t count_arm_sve(Sieve& sieve, CountState& state, CountMethod method, uint64_t stop)
 {
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_arm_sve(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_arm_sve(stop)
-       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_arm_sve(stop)
+       : (method == IS_COUNT_SCAN)   ? sieve.count_scan_arm_sve(stop, state)
                                      : sieve.count_counter_arm_sve(stop);
 }
 
@@ -127,7 +127,9 @@ void test(const char* kernel,
                      : (b % 5 == 2) ? 40
                      : (b % 5 == 3) ? 10000
                                     : 10000000;
-      CountMethod method = sieve.init_count_method(leaves, max_stop);
+      sieve.init_count_method(leaves, max_stop);
+      CountState state = sieve.countState;
+      CountMethod method = state.method;
       check(leaves != 1 || method == IS_COUNT_PREFIX);
       check(leaves != 40 || low > 0 || method == IS_COUNT_BLOCK);
       check(leaves != 10000 || method == IS_COUNT_SCAN);
@@ -152,11 +154,11 @@ void test(const char* kernel,
             next = stop + 1;
           }
 
-          // D(x) mixes count_counter() with the other methods
+          // count_counter() can be mixed with the other methods
           if (offset % 240 == 0)
-            check(count_func(sieve, IS_COUNT_COUNTER, stop) == expected);
+            check(count_func(sieve, state, IS_COUNT_COUNTER, stop) == expected);
 
-          check(count_func(sieve, method, stop) == expected);
+          check(count_func(sieve, state, method, stop) == expected);
         }
       }
 
