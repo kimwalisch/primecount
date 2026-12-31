@@ -204,79 +204,6 @@ void scan_events(int64_t b,
   }
 }
 
-/// Sum E_p(X/n) - weight * Phi_p(X/n) over the events n in
-/// decreasing order, i.e. increasing positions X/n, using the
-/// notation of D_hyperbola(). METHOD is the count method selected
-/// by init_count_method(). Checking it for each event is slow,
-/// hence we use one loop per count method.
-///
-template <CountMethod METHOD, typename T, typename Primes>
-NOINLINE T sum_events(T xp,
-                      int64_t p,
-                      int64_t b,
-                      int64_t low,
-                      int64_t phi,
-                      const Primes& primes,
-                      const PiTable& pi,
-                      const Vector<SemiprimeEvent>& events,
-                      Sieve& sieve)
-{
-  T sum = 0;
-  CountState state = sieve.countState;
-
-  // The positions t = X/n increase, hence the
-  // indexes pi(t/p) and pi(sqrt(t)) never decrease.
-  int64_t t = fast_div64(xp, events[0].n);
-  int64_t pi_tp = pi[t / p];
-  int64_t pi_sqrt = pi[isqrt(t)];
-  int64_t next_tp = primes[pi_tp + 1] * p;
-  int64_t r = primes[pi_sqrt + 1];
-  int64_t next_sqrt = r * r;
-
-  for (const SemiprimeEvent& event : events)
-  {
-    t = fast_div64(xp, event.n);
-    int64_t count = (METHOD == IS_COUNT_BLOCK)  ? sieve.count_block(t - low)
-                  : (METHOD == IS_COUNT_PREFIX) ? sieve.count_prefix(t - low)
-                  : (METHOD == IS_COUNT_SCAN)   ? sieve.count_scan(t - low, state)
-                                                : sieve.count_counter(t - low);
-    int64_t phi_t = phi + count;
-    sum -= event.weight * phi_t;
-
-    // Compute phi_minus_mertens(t) by incrementally updating
-    // pi(t/p) and pi(sqrt(t)) instead of computing them from
-    // scratch. Summed over all segments, the loops iterate at
-    // most pi(y/p) + pi(sqrt(y)) times for the prime p, and
-    // over all primes this is amortized O(1) per event. Hence
-    // the runtime complexity is unchanged, but most of the
-    // time they don't iterate at all, which saves operations.
-
-    NO_UNROLL_LOOP
-    NO_VECTORIZE_LOOP
-    while (t >= next_tp)
-    {
-      pi_tp++;
-      next_tp = primes[pi_tp + 1] * p;
-    }
-
-    NO_UNROLL_LOOP
-    NO_VECTORIZE_LOOP
-    while (t >= next_sqrt)
-    {
-      pi_sqrt++;
-      r = primes[pi_sqrt + 1];
-      next_sqrt = r * r;
-    }
-
-    // phi_minus_mertens(t), its -4b + 2 term is added below
-    sum += 2 * pi[t] + pi_tp + pi_sqrt;
-  }
-
-  sum -= events.size() * T(4 * b - 2);
-
-  return sum;
-}
-
 /// Compute the hyperbola terms of the prime p = primes[b] with
 /// positions in [max(low, p^2), high[, if sqrt(x/p) < y < p^3.
 /// Then max_m is lowered to x/(p*y) and the caller processes the
@@ -294,7 +221,7 @@ NOINLINE T sum_events(T xp,
 /// The other n (events) are q*r with p <= q <= r and weight
 /// a_p(n) + c_p(n) = 1 if q = p or q = r, else 2. They are processed
 /// in decreasing n, i.e. increasing positions X/n, as required by
-/// count_scan(), count_counter() and the incremental E_p computation.
+/// sieve.count_counter() and the incremental E_p computation.
 ///
 template <typename T, typename Primes, typename Factor>
 ALWAYS_INLINE T D_hyperbola(T xp,
@@ -385,19 +312,51 @@ ALWAYS_INLINE T D_hyperbola(T xp,
     if (events.empty())
       return sum;
 
-    // The positions of the events are < min(high, y)
-    int64_t max_stop = min(high, y) - 1 - low;
-    sieve.init_count_method(events.size(), max_stop);
-    CountMethod method = sieve.countState.method;
+    // The positions t = X/n increase, hence the
+    // indexes pi(t/p) and pi(sqrt(t)) never decrease.
+    int64_t t = fast_div64(xp, events[0].n);
+    int64_t pi_tp = pi[t / p];
+    int64_t pi_sqrt = pi[isqrt(t)];
+    int64_t next_tp = primes[pi_tp + 1] * p;
+    int64_t r = primes[pi_sqrt + 1];
+    int64_t next_sqrt = r * r;
 
-    if (method == IS_COUNT_BLOCK)
-      sum += sum_events<IS_COUNT_BLOCK>(xp, p, b, low, phi, primes, pi, events, sieve);
-    else if (method == IS_COUNT_PREFIX)
-      sum += sum_events<IS_COUNT_PREFIX>(xp, p, b, low, phi, primes, pi, events, sieve);
-    else if (method == IS_COUNT_SCAN)
-      sum += sum_events<IS_COUNT_SCAN>(xp, p, b, low, phi, primes, pi, events, sieve);
-    else
-      sum += sum_events<IS_COUNT_COUNTER>(xp, p, b, low, phi, primes, pi, events, sieve);
+    for (const SemiprimeEvent& event : events)
+    {
+      t = fast_div64(xp, event.n);
+      int64_t phi_t = phi + sieve.count_counter(t - low);
+      sum -= event.weight * phi_t;
+
+      // Compute phi_minus_mertens(t) by incrementally updating
+      // pi(t/p) and pi(sqrt(t)) instead of computing them from
+      // scratch. Summed over all segments, the loops iterate at
+      // most pi(y/p) + pi(sqrt(y)) times for the prime p, and
+      // over all primes this is amortized O(1) per event. Hence
+      // the runtime complexity is unchanged, but most of the
+      // time they don't iterate at all, which saves operations.
+
+      NO_UNROLL_LOOP
+      NO_VECTORIZE_LOOP
+      while (t >= next_tp)
+      {
+        pi_tp++;
+        next_tp = primes[pi_tp + 1] * p;
+      }
+
+      NO_UNROLL_LOOP
+      NO_VECTORIZE_LOOP
+      while (t >= next_sqrt)
+      {
+        pi_sqrt++;
+        r = primes[pi_sqrt + 1];
+        next_sqrt = r * r;
+      }
+
+      // phi_minus_mertens(t), its -4b + 2 term is added below
+      sum += 2 * pi[t] + pi_tp + pi_sqrt;
+    }
+
+    sum -= events.size() * T(4 * b - 2);
   }
 
   return sum;
