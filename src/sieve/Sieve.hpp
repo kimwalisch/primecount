@@ -93,10 +93,10 @@ namespace primecount {
 ///
 enum CountMethod
 {
-  IS_COUNT_BLOCK = 0,
-  IS_COUNT_PREFIX = 1,
-  IS_COUNT_SCAN = 2,
-  IS_COUNT_COUNTER = 3
+  COUNT_BLOCK = 0,
+  COUNT_PREFIX = 1,
+  COUNT_SCAN = 2,
+  COUNT_COUNTER = 3
 };
 
 /// Counting method for the leaves of the current sieving prime
@@ -109,7 +109,7 @@ enum CountMethod
 ///
 struct CountState
 {
-  CountMethod method = IS_COUNT_COUNTER;
+  CountMethod method = COUNT_COUNTER;
   uint64_t word_idx = 0;
   uint64_t word_sum = 0;
 };

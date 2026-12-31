@@ -129,7 +129,7 @@ NOINLINE T D_pm_arm_neon(T xp,
   T sum = 0;
   CountState state = sieve.countState;
 
-  if (state.method == IS_COUNT_BLOCK)
+  if (state.method == COUNT_BLOCK)
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
@@ -138,7 +138,7 @@ NOINLINE T D_pm_arm_neon(T xp,
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
   }
-  else if (state.method == IS_COUNT_PREFIX)
+  else if (state.method == COUNT_PREFIX)
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
@@ -147,7 +147,7 @@ NOINLINE T D_pm_arm_neon(T xp,
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
   }
-  else if (state.method == IS_COUNT_SCAN)
+  else if (state.method == COUNT_SCAN)
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
@@ -185,7 +185,7 @@ NOINLINE T D_pq_arm_neon(T xp,
   T sum = 0;
   CountState state = sieve.countState;
 
-  if (state.method == IS_COUNT_BLOCK)
+  if (state.method == COUNT_BLOCK)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -195,7 +195,7 @@ NOINLINE T D_pq_arm_neon(T xp,
       sum += phi_xpq;
     }
   }
-  else if (state.method == IS_COUNT_PREFIX)
+  else if (state.method == COUNT_PREFIX)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -205,7 +205,7 @@ NOINLINE T D_pq_arm_neon(T xp,
       sum += phi_xpq;
     }
   }
-  else if (state.method == IS_COUNT_SCAN)
+  else if (state.method == COUNT_SCAN)
   {
     for (; primes[l] > min_m; l--)
     {

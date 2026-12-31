@@ -292,7 +292,7 @@ void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
   // position, for which count_counter() returns early.
   if (leaf_dist < 128 && uint64_t(leaves) <= stop * 4)
   {
-    countState.method = IS_COUNT_SCAN;
+    countState.method = COUNT_SCAN;
     return;
   }
 
@@ -316,7 +316,7 @@ void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
       sum += counter_[i];
     }
 
-    countState.method = IS_COUNT_BLOCK;
+    countState.method = COUNT_BLOCK;
     return;
   }
 
@@ -333,7 +333,7 @@ void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
     sum += group_sum;
   }
 
-  countState.method = IS_COUNT_PREFIX;
+  countState.method = COUNT_PREFIX;
 }
 
 /// Add a sieving prime to the sieve.

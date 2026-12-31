@@ -59,7 +59,7 @@ NOINLINE int64_t S2_pm(int64_t x,
   int64_t sum = 0;
   CountState state = sieve.countState;
 
-  if (state.method == IS_COUNT_BLOCK)
+  if (state.method == COUNT_BLOCK)
   {
     for (int64_t m = max_m; m > min_m; m--)
     {
@@ -72,7 +72,7 @@ NOINLINE int64_t S2_pm(int64_t x,
       }
     }
   }
-  else if (state.method == IS_COUNT_PREFIX)
+  else if (state.method == COUNT_PREFIX)
   {
     for (int64_t m = max_m; m > min_m; m--)
     {
@@ -85,7 +85,7 @@ NOINLINE int64_t S2_pm(int64_t x,
       }
     }
   }
-  else if (state.method == IS_COUNT_SCAN)
+  else if (state.method == COUNT_SCAN)
   {
     for (int64_t m = max_m; m > min_m; m--)
     {
@@ -130,7 +130,7 @@ NOINLINE int64_t S2_pq(int64_t x,
   int64_t sum = 0;
   CountState state = sieve.countState;
 
-  if (state.method == IS_COUNT_BLOCK)
+  if (state.method == COUNT_BLOCK)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -140,7 +140,7 @@ NOINLINE int64_t S2_pq(int64_t x,
       sum += phi_xpq;
     }
   }
-  else if (state.method == IS_COUNT_PREFIX)
+  else if (state.method == COUNT_PREFIX)
   {
     for (; primes[l] > min_m; l--)
     {
@@ -150,7 +150,7 @@ NOINLINE int64_t S2_pq(int64_t x,
       sum += phi_xpq;
     }
   }
-  else if (state.method == IS_COUNT_SCAN)
+  else if (state.method == COUNT_SCAN)
   {
     for (; primes[l] > min_m; l--)
     {

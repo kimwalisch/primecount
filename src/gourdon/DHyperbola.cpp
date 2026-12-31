@@ -236,10 +236,10 @@ NOINLINE T sum_events(T xp,
   {
     t = fast_div64(xp, event.n);
     int64_t stop = t - low;
-    int64_t count = (METHOD == IS_COUNT_BLOCK)  ? sieve.count_block(stop)
-                  : (METHOD == IS_COUNT_PREFIX) ? sieve.count_prefix(stop)
-                  : (METHOD == IS_COUNT_SCAN)   ? sieve.count_scan(stop, state)
-                                                : sieve.count_counter(stop);
+    int64_t count = (METHOD == COUNT_BLOCK)  ? sieve.count_block(stop)
+                  : (METHOD == COUNT_PREFIX) ? sieve.count_prefix(stop)
+                  : (METHOD == COUNT_SCAN)   ? sieve.count_scan(stop, state)
+                                             : sieve.count_counter(stop);
     int64_t phi_t = phi + count;
     sum -= event.weight * phi_t;
 
@@ -391,10 +391,10 @@ ALWAYS_INLINE T D_hyperbola(T xp,
 
     switch (sieve.countState.method)
     {
-      case IS_COUNT_BLOCK:   sum += sum_events<IS_COUNT_BLOCK>  (xp, p, b, low, phi, primes, pi, events, sieve); break;
-      case IS_COUNT_PREFIX:  sum += sum_events<IS_COUNT_PREFIX> (xp, p, b, low, phi, primes, pi, events, sieve); break;
-      case IS_COUNT_SCAN:    sum += sum_events<IS_COUNT_SCAN>   (xp, p, b, low, phi, primes, pi, events, sieve); break;
-      case IS_COUNT_COUNTER: sum += sum_events<IS_COUNT_COUNTER>(xp, p, b, low, phi, primes, pi, events, sieve); break;
+      case COUNT_BLOCK:   sum += sum_events<COUNT_BLOCK>  (xp, p, b, low, phi, primes, pi, events, sieve); break;
+      case COUNT_PREFIX:  sum += sum_events<COUNT_PREFIX> (xp, p, b, low, phi, primes, pi, events, sieve); break;
+      case COUNT_SCAN:    sum += sum_events<COUNT_SCAN>   (xp, p, b, low, phi, primes, pi, events, sieve); break;
+      case COUNT_COUNTER: sum += sum_events<COUNT_COUNTER>(xp, p, b, low, phi, primes, pi, events, sieve); break;
       default: UNREACHABLE;
     }
   }
