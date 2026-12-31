@@ -26,7 +26,6 @@
 
 #include <stdint.h>
 #include <iostream>
-#include <cmath>
 #include <cstdlib>
 
 using namespace primecount;
@@ -134,7 +133,7 @@ void check_segments(const Input& input, int64_t size,
     int64_t high = min(low + size, stop);
     int64_t phi = reference.phi[low];
     int64_t max_m = input.y;
-    Sieve sieve(low, size, b, std::sqrt(low));
+    Sieve sieve(low, size, b, size * 4.0);
     sieve.pre_sieve(primes, b - 1, low, high);
     sieve.init_counter(low, high);
 
@@ -257,7 +256,7 @@ void check(const Input& input)
     FactorTable<uint32_t> factor32(input.y, pi, primes64, 1);
   #endif
 
-  for (int64_t size : { 240, 1680, 2640 })
+  for (int64_t size : { 240, 1680, 2640, 24000, 61440 })
   {
     check_segments<uint64_t>(input, size, reference, expected, primes32, pi, factor16.data());
     #if defined(HAVE_INT128_T)
