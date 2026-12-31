@@ -87,10 +87,11 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_arm_sve(uint64_t stop)
 {
   ASSERT(stop >= prev_stop_);
   uint64_t start = prev_stop_ + 1;
+  uint64_t count = count_;
   prev_stop_ = stop;
 
   if (start > stop)
-    return count_;
+    return count;
 
   // Quickly count the number of unsieved elements (in
   // the sieve array) up to a value that is close to
@@ -106,16 +107,17 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_arm_sve(uint64_t stop)
     start = counter_.stop;
     counter_.stop += counter_.dist;
     counter_.sum += counter_[counter_.i++];
-    count_ = counter_.sum;
+    count = counter_.sum;
   }
 
   // Here the remaining distance is relatively small i.e.
   // (stop - start) < counter_.dist, hence we simply
   // count the remaining number of unsieved elements by
   // linearly iterating over the sieve array.
-  count_ += count_range_arm_sve(start, stop);
+  count += count_range_arm_sve(start, stop);
+  count_ = count;
 
-  return count_;
+  return count;
 }
 
 /// Count 1 bits inside [0, stop] without using the counter array

@@ -85,10 +85,11 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_avx512(uint64_t stop)
 {
   ASSERT(stop >= prev_stop_);
   uint64_t start = prev_stop_ + 1;
+  uint64_t count = count_;
   prev_stop_ = stop;
 
   if (start > stop)
-    return count_;
+    return count;
 
   // Quickly count the number of unsieved elements (in
   // the sieve array) up to a value that is close to
@@ -104,16 +105,17 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_avx512(uint64_t stop)
     start = counter_.stop;
     counter_.stop += counter_.dist;
     counter_.sum += counter_[counter_.i++];
-    count_ = counter_.sum;
+    count = counter_.sum;
   }
 
   // Here the remaining distance is relatively small i.e.
   // (stop - start) < counter_.dist, hence we simply
   // count the remaining number of unsieved elements by
   // linearly iterating over the sieve array.
-  count_ += count_range_avx512(start, stop);
+  count += count_range_avx512(start, stop);
+  count_ = count;
 
-  return count_;
+  return count;
 }
 
 /// Count 1 bits inside [0, stop] without using the counter array
@@ -184,6 +186,7 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_avx512(uint64_t stop) const
 {
   ASSERT(stop < segment_size());
   uint64_t word = stop / 240;
+  uint64_t stop_mask = unset_larger[stop % 240];
   uint64_t shift = counter_.log2_dist - 3;
   uint64_t counter_words = 1ull << shift;
   uint64_t c = word >> shift;
@@ -210,7 +213,7 @@ ALWAYS_INLINE uint64_t Sieve::count_prefix_avx512(uint64_t stop) const
 
   uint64_t cnt = counter_.prefix[c / 8];
   cnt += _mm512_reduce_add_epi64(vcnt);
-  cnt += _mm_popcnt_u64(sieve_[word] & unset_larger[stop % 240]);
+  cnt += _mm_popcnt_u64(sieve_[word] & stop_mask);
 
   return cnt;
 }
