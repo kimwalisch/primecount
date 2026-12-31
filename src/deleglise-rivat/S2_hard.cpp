@@ -56,7 +56,7 @@ NOINLINE T S2_hard_pm(T xp,
                       int64_t max_m,
                       int64_t encoded_prime,
                       const FactorTable& factor,
-                      const Sieve& sieve)
+                      Sieve& sieve)
 {
   T sum = 0;
   CountState state = sieve.countState;
@@ -114,7 +114,7 @@ NOINLINE T S2_hard_pm(T xp,
       if (factor[m] > encoded_prime)
       {
         int64_t xpm = fast_div64(xp, factor.to_number(m));
-        int64_t count = sieve.count_counter(xpm - low, state);
+        int64_t count = sieve.count_counter(xpm - low);
         int64_t phi_xpm = phi_b + count;
         int64_t mu_m = factor.mu(m);
         sum -= mu_m * phi_xpm;
@@ -135,7 +135,7 @@ NOINLINE T S2_hard_pq(T xp,
                       int64_t l,
                       int64_t min_hard,
                       const Primes& primes,
-                      const Sieve& sieve)
+                      Sieve& sieve)
 {
   T sum = 0;
   CountState state = sieve.countState;
@@ -175,7 +175,7 @@ NOINLINE T S2_hard_pq(T xp,
     for (; primes[l] > min_hard; l--)
     {
       int64_t xpq = fast_div64(xp, primes[l]);
-      int64_t count = sieve.count_counter(xpq - low, state);
+      int64_t count = sieve.count_counter(xpq - low);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }

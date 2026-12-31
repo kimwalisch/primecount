@@ -61,14 +61,14 @@ ALWAYS_INLINE uint64_t Sieve::count_range_default(uint64_t start, uint64_t stop)
 }
 
 /// Count 1 bits inside [0, stop] using the counter array
-ALWAYS_INLINE uint64_t Sieve::count_counter_default(uint64_t stop, CountState& state) const
+ALWAYS_INLINE uint64_t Sieve::count_counter_default(uint64_t stop)
 {
-  ASSERT(stop >= state.prev_stop);
-  uint64_t start = state.prev_stop + 1;
-  state.prev_stop = stop;
+  ASSERT(stop >= prev_stop_);
+  uint64_t start = prev_stop_ + 1;
+  prev_stop_ = stop;
 
   if (start > stop)
-    return state.count;
+    return count_;
 
   // Quickly count the number of unsieved elements (in
   // the sieve array) up to a value that is close to
@@ -79,21 +79,21 @@ ALWAYS_INLINE uint64_t Sieve::count_counter_default(uint64_t stop, CountState& s
   // [i * counter_.dist, (i + 1) * counter_.dist[.
   NO_UNROLL_LOOP
   NO_VECTORIZE_LOOP
-  while (state.counter_stop <= stop)
+  while (counter_.stop <= stop)
   {
-    start = state.counter_stop;
-    state.counter_stop += counter_.dist;
-    state.counter_sum += counter_[state.counter_idx++];
-    state.count = state.counter_sum;
+    start = counter_.stop;
+    counter_.stop += counter_.dist;
+    counter_.sum += counter_[counter_.i++];
+    count_ = counter_.sum;
   }
 
   // Here the remaining distance is relatively small i.e.
   // (stop - start) < counter_.dist, hence we simply
   // count the remaining number of unsieved elements by
   // linearly iterating over the sieve array.
-  state.count += count_range_default(start, stop);
+  count_ += count_range_default(start, stop);
 
-  return state.count;
+  return count_;
 }
 
 /// Count 1 bits inside [0, stop] without using the counter

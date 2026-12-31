@@ -161,11 +161,10 @@ NOINLINE T D_pm_arm_neon(T xp,
   {
     for (std::size_t i = 0; i < m_count; i++)
     {
-      int64_t count = sieve.count_counter(xpm_low[i], state);
+      int64_t count = sieve.count_counter(xpm_low[i]);
       int64_t phi_xpm = phi_b + count;
       sum -= factor.mu(m_indexes[i]) * phi_xpm;
     }
-    sieve.countState = state;
   }
 
   return sum;
@@ -181,7 +180,7 @@ NOINLINE T D_pq_arm_neon(T xp,
                          int64_t l,
                          int64_t min_m,
                          const Primes& primes,
-                         const Sieve& sieve)
+                         Sieve& sieve)
 {
   T sum = 0;
   CountState state = sieve.countState;
@@ -221,7 +220,7 @@ NOINLINE T D_pq_arm_neon(T xp,
     for (; primes[l] > min_m; l--)
     {
       int64_t xpq = fast_div64(xp, primes[l]);
-      int64_t count = sieve.count_counter(xpq - low, state);
+      int64_t count = sieve.count_counter(xpq - low);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }

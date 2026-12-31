@@ -1,10 +1,8 @@
-Changes in primecount-9.2, 2026-12-30
+Changes in primecount-9.2, 2026-12-31
 
 * count_*.hpp: Use one header per SIMD instruction set, replace the SIEVE_COUNT_* macros with inline methods.
 * count_*.hpp: Add count_scan() which counts very dense hard special leaves without the counter array, 1.07x faster D(x) on ARM64.
-* count_*.hpp: count_counter() counts the words after the last counter using count_scan(), without start word mask and early return.
-* count_*.hpp: count_counter() compares stop with the end of the current counter instead of computing its counter index, faster for large alpha.
-* Sieve.hpp: Pass the state of count_counter() and count_scan() as a CountState parameter, so that compilers can keep it in registers.
+* Sieve.hpp: Pass the state of count_scan() as a CountState parameter, so that compilers can keep it in registers.
 * Sieve.cpp: Size the counters using the leaf distance of the largest sieving prime, up to 1.03x faster D(1e22).
 * Sieve.cpp: Vectorize init_count_method() with GCC, up to 1.03x faster D(x) and S2_hard(x).
 * D(x), S2_hard(x), pi_lmo(x): Dispatch the counting method outside the inner special leaf loops.

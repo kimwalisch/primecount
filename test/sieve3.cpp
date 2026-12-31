@@ -53,7 +53,7 @@ uint64_t count_default(Sieve& sieve, CountState& state, CountMethod method, uint
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix(stop)
        : (method == IS_COUNT_SCAN)   ? sieve.count_scan(stop, state)
-                                     : sieve.count_counter(stop, state);
+                                     : sieve.count_counter(stop);
 }
 
 #if defined(ENABLE_MULTIARCH_AVX2)
@@ -64,7 +64,7 @@ uint64_t count_avx2(Sieve& sieve, CountState& state, CountMethod method, uint64_
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_avx2(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_avx2(stop)
        : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx2(stop, state)
-                                     : sieve.count_counter_avx2(stop, state);
+                                     : sieve.count_counter_avx2(stop);
 }
 
 #endif
@@ -77,7 +77,7 @@ uint64_t count_avx512(Sieve& sieve, CountState& state, CountMethod method, uint6
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_avx512(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_avx512(stop)
        : (method == IS_COUNT_SCAN)   ? sieve.count_scan_avx512(stop, state)
-                                     : sieve.count_counter_avx512(stop, state);
+                                     : sieve.count_counter_avx512(stop);
 }
 
 #endif
@@ -90,7 +90,7 @@ uint64_t count_arm_sve(Sieve& sieve, CountState& state, CountMethod method, uint
   return (method == IS_COUNT_BLOCK)  ? sieve.count_block_arm_sve(stop)
        : (method == IS_COUNT_PREFIX) ? sieve.count_prefix_arm_sve(stop)
        : (method == IS_COUNT_SCAN)   ? sieve.count_scan_arm_sve(stop, state)
-                                     : sieve.count_counter_arm_sve(stop, state);
+                                     : sieve.count_counter_arm_sve(stop);
 }
 
 #endif

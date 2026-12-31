@@ -57,7 +57,7 @@ NOINLINE int64_t S2_pm(int64_t x,
                        int64_t max_m,
                        const Vector<uint32_t>& lpf,
                        const Vector<int8_t>& mu,
-                       const Sieve& sieve)
+                       Sieve& sieve)
 {
   int64_t sum = 0;
   CountState state = sieve.countState;
@@ -108,7 +108,7 @@ NOINLINE int64_t S2_pm(int64_t x,
       if (mu[m] != 0 && lpf[m] > prime)
       {
         int64_t xpm = x / (prime * m);
-        int64_t count = sieve.count_counter(xpm - low, state);
+        int64_t count = sieve.count_counter(xpm - low);
         int64_t phi_xpm = phi_b + count;
         sum -= mu[m] * phi_xpm;
       }
@@ -128,7 +128,7 @@ NOINLINE int64_t S2_pq(int64_t x,
                        int64_t l,
                        int64_t min_m,
                        const Vector<uint32_t>& primes,
-                       const Sieve& sieve)
+                       Sieve& sieve)
 {
   int64_t sum = 0;
   CountState state = sieve.countState;
@@ -168,7 +168,7 @@ NOINLINE int64_t S2_pq(int64_t x,
     for (; primes[l] > min_m; l--)
     {
       int64_t xpq = x / (prime * primes[l]);
-      int64_t count = sieve.count_counter(xpq - low, state);
+      int64_t count = sieve.count_counter(xpq - low);
       int64_t phi_xpq = phi_b + count;
       sum += phi_xpq;
     }
