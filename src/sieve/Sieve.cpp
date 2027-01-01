@@ -714,10 +714,10 @@ void Sieve::cross_off_count(uint64_t prime, uint64_t i)
   //
   // The factor 4 here is a tuning parameter that selects
   // which primes use the algorithm optimized for small primes.
-  if (prime > (4ull << counter_log2_dist))
-    cross_off_unrolled<LARGE_PRIME>(prime, i);
-  else
+  if (prime <= (4ull << counter_log2_dist))
     cross_off_unrolled<SMALL_PRIME>(prime, i);
+  else
+    cross_off_unrolled<LARGE_PRIME>(prime, i);
 }
 
 } // namespace
