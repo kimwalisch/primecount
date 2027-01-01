@@ -400,15 +400,19 @@ void Sieve::cross_off_unrolled(uint64_t prime, uint64_t i)
 
   #define UNSET_BIT(pos, bit) \
     { \
-      uint64_t index = (pos); \
-      std::size_t sieve_byte = sieve[index]; \
-      sieve[index] = uint8_t(sieve_byte & ~(1 << bit)); \
-      if (MODE != PRE_SIEVE) \
+      if (MODE == PRE_SIEVE) \
       { \
+        uint64_t index = (pos); \
+        std::size_t sieve_byte = sieve[index]; \
+        sieve[index] = uint8_t(sieve_byte & ~(1 << bit)); \
+      } \
+      else if (MODE == SMALL_PRIME) \
+      { \
+        uint64_t index = (pos); \
+        std::size_t sieve_byte = sieve[index]; \
+        sieve[index] = uint8_t(sieve_byte & ~(1 << bit)); \
         std::size_t is_bit = (sieve_byte >> bit) & 1; \
-        if (MODE == LARGE_PRIME) \
-          counter[index >> counter_log2_dist] -= uint32_t(is_bit); \
-        else if (index >= counter_threshold) \
+        if (index >= counter_threshold) \
         { \
           auto c = (counter_threshold >> counter_log2_dist) - 1; \
           counter[c] -= uint32_t(count); \
@@ -416,6 +420,15 @@ void Sieve::cross_off_unrolled(uint64_t prime, uint64_t i)
           total_count -= count; \
           count = 0; \
         } \
+        count += is_bit; \
+      } \
+      else if (MODE == LARGE_PRIME) \
+      { \
+        uint64_t index = (pos); \
+        std::size_t sieve_byte = sieve[index]; \
+        sieve[index] = uint8_t(sieve_byte & ~(1 << bit)); \
+        std::size_t is_bit = (sieve_byte >> bit) & 1; \
+        counter[index >> counter_log2_dist] -= uint32_t(is_bit); \
         count += is_bit; \
       } \
     }
