@@ -678,9 +678,6 @@ void Sieve::cross_off_kernel(uint64_t prime, uint64_t i)
     default: UNREACHABLE;
   }
 
-  #undef UNSET_BIT
-  #undef CHECK_FINISHED
-
   finished:
   primeState.multiple = uint32_t(m - sieve_bytes);
 
