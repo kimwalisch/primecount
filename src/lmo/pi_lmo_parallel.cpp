@@ -18,7 +18,7 @@
 ///        method, Revista do DETUA, vol. 4, no. 6, March 2006,
 ///        pp. 759-768.
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -244,7 +244,7 @@ int64_t S2_thread(int64_t x,
 
       sum += S2_pm(x, prime, low, phi[b], min_m, max_m, lpf, mu, sieve);
       phi[b] += sieve.get_total_count();
-      sieve.cross_off_count(prime, b);
+      sieve.cross_off(prime, b);
     }
 
     // For pi_sqrty < b < pi_y
@@ -266,7 +266,7 @@ int64_t S2_thread(int64_t x,
 
       sum += S2_pq(x, prime, low, phi[b], l, min_m, primes, sieve);
       phi[b] += sieve.get_total_count();
-      sieve.cross_off_count(prime, b);
+      sieve.cross_off(prime, b);
     }
 
     next_segment:;

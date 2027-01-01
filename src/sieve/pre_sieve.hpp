@@ -6,7 +6,7 @@
 ///        pre_sieve.cpp to quickly remove the small primes and their
 ///        multiples from the sieve.
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -276,7 +276,7 @@ int main()
     uint8_t* sieve_array = (uint8_t*) sieve.sieve_.data();
 
     for (unsigned i = 0; i < v.size(); i++)
-      sieve.cross_off(v[i], i + 4);
+      sieve.cross_off_kernel<Sieve::PRE_SIEVE>(v[i], i + 4);
 
     std::cout << "  { ";
 

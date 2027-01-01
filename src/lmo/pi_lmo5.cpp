@@ -17,7 +17,7 @@
 ///        pi(x) = pi(y) + S1(x, a) + S2(x, a) - 1 - P2(x, a)
 ///        with y = alpha * x^(1/3), a = pi(y)
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -240,7 +240,7 @@ int64_t S2(int64_t x,
 
       s2 += S2_pm(x, prime, low, phi[b], min_m, max_m, lpf, mu, sieve);
       phi[b] += sieve.get_total_count();
-      sieve.cross_off_count(prime, b);
+      sieve.cross_off(prime, b);
     }
 
     // For pi_sqrty < b < pi_y
@@ -262,7 +262,7 @@ int64_t S2(int64_t x,
 
       s2 += S2_pq(x, prime, low, phi[b], l, min_m, primes, sieve);
       phi[b] += sieve.get_total_count();
-      sieve.cross_off_count(prime, b);
+      sieve.cross_off(prime, b);
     }
 
     next_segment:;
