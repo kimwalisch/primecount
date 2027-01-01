@@ -28,7 +28,7 @@
 ///        In-depth description of this algorithm:
 ///        https://github.com/kimwalisch/primecount/blob/master/doc/Hard-Special-Leaves.pdf
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -289,10 +289,17 @@ public:
 #endif
 
 private:
+  enum CrossOffMode
+  {
+    PRE_SIEVE,
+    SMALL_PRIME,
+    LARGE_PRIME
+  };
+
   void add(uint64_t prime, uint64_t i);
   void allocate_counter(uint64_t segment_size, double leaf_dist);
   void reset_counter();
-  template <bool IS_COUNT>
+  template <CrossOffMode MODE>
   void cross_off_unrolled(uint64_t prime, uint64_t i);
   void resize_sieve(uint64_t low, uint64_t high);
   uint64_t pre_sieve(uint64_t max_i, uint64_t low);

@@ -2,7 +2,7 @@
 /// @file  lookup_tables.hpp
 /// @brief Static lookup tables needed by Sieve.cpp.
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -49,19 +49,6 @@ const primecount::Array<uint8_t, 30> wheel_offsets =
   0, 8 * 3, 0, 0, 0, 8 * 4,
   0, 8 * 5, 0, 0, 0, 8 * 6,
   0, 0,     0, 0, 0, 8 * 7
-};
-
-/// Modulo 30 wheel correction values
-const uint8_t wheel_corr[8][8] =
-{
-  { 0, 0, 0, 0, 0, 0, 0, 1 }, // p % 30 == 1
-  { 1, 1, 1, 0, 1, 1, 1, 1 }, // p % 30 == 7
-  { 2, 2, 0, 2, 0, 2, 2, 1 }, // p % 30 == 11
-  { 3, 1, 1, 2, 1, 1, 3, 1 }, // p % 30 == 13
-  { 3, 3, 1, 2, 1, 3, 3, 1 }, // p % 30 == 17
-  { 4, 2, 2, 2, 2, 2, 4, 1 }, // p % 30 == 19
-  { 5, 3, 1, 4, 1, 3, 5, 1 }, // p % 30 == 23
-  { 6, 4, 2, 4, 2, 4, 6, 1 }  // p % 30 == 29
 };
 
 /// The 8 bits in each byte of the sieve array correspond
