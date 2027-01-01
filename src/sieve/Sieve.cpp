@@ -265,9 +265,8 @@ void Sieve::init_counter(uint64_t low, uint64_t high)
 /// a fixed number of operations per leaf. The number of
 /// leaves may be an estimate. The prefix sums are computed
 /// up to max_stop (an upper bound on the last leaf position)
-/// and are valid until the next cross_off_count(). If
-/// leaves <= 0 we use count_counter() and max_stop may be
-/// negative.
+/// and are valid until the next cross_off(). If leaves <= 0
+/// we use count_counter() and max_stop may be negative.
 ///
 void Sieve::init_count_method(int64_t leaves, int64_t max_stop)
 {
@@ -374,7 +373,7 @@ void Sieve::add(uint64_t prime, uint64_t i)
 /// from the counter array and the total count.
 ///
 template <Sieve::CrossOffMode MODE>
-void Sieve::cross_off_unrolled(uint64_t prime, uint64_t i)
+void Sieve::cross_off_kernel(uint64_t prime, uint64_t i)
 {
   if (i >= primeState_.size())
     add(prime, i);
@@ -696,22 +695,15 @@ void Sieve::cross_off_unrolled(uint64_t prime, uint64_t i)
     total_count_ = total_count - count;
 }
 
-/// Remove the i-th prime and the multiples of the i-th
-/// prime from the sieve array. This method does not
-/// count the elements that have been removed. This method
-/// is used for pre-sieving with small primes.
-///
-void Sieve::cross_off(uint64_t prime, uint64_t i)
-{
-  cross_off_unrolled<PRE_SIEVE>(prime, i);
-}
+// Used by pre_sieve() in Sieve.hpp
+template void Sieve::cross_off_kernel<Sieve::PRE_SIEVE>(uint64_t prime, uint64_t i);
 
 /// Remove the i-th prime and the multiples of the i-th prime
 /// from the sieve array. Also counts the number of elements
 /// removed for the first time i.e. the count of sieved elements
 /// whose least prime factor is the i-th prime.
 ///
-void Sieve::cross_off_count(uint64_t prime, uint64_t i)
+void Sieve::cross_off(uint64_t prime, uint64_t i)
 {
   reset_counter();
   uint64_t counter_log2_dist = counter_.log2_dist;
@@ -728,9 +720,9 @@ void Sieve::cross_off_count(uint64_t prime, uint64_t i)
   // The factor 4 here is a tuning parameter that selects
   // which primes use the algorithm optimized for small primes.
   if (prime <= (4ull << counter_log2_dist))
-    cross_off_unrolled<SMALL_PRIME>(prime, i);
+    cross_off_kernel<SMALL_PRIME>(prime, i);
   else
-    cross_off_unrolled<LARGE_PRIME>(prime, i);
+    cross_off_kernel<LARGE_PRIME>(prime, i);
 }
 
 } // namespace

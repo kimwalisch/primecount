@@ -2,9 +2,9 @@
 /// @file   sieve1.cpp
 /// @brief  Test primecount's highly optimized modulo 30 sieve
 ///         of Eratosthenes implementation, specifically
-///         Sieve::cross_off() and Sieve::count_range(start, stop).
+///         Sieve::pre_sieve() and Sieve::count_range(start, stop).
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -44,25 +44,21 @@ int main()
 
   uint64_t segment_size = high - low;
   segment_size = Sieve::align_segment_size(segment_size);
-  Sieve sieve(low, segment_size, primes.size(), std::sqrt(low));
   std::vector<bool> sieve2(high, true);
   sieve2[0] = false;
 
   for (size_t i = 1; i < primes.size(); i++)
   {
-    if (primes[i] <= 5)
-    {
-      sieve.pre_sieve(primes, i, low, high);
-      sieve.init_counter(low, high);
-    }
-    else
-      sieve.cross_off(primes[i], i);
-
     for (uint64_t j = primes[i]; j < high; j += primes[i])
       sieve2[j] = false;
 
     if (primes[i] >= 5)
     {
+      // pre_sieve() advances to the next segment,
+      // hence we need a new sieve for each prime.
+      Sieve sieve(low, segment_size, primes.size(), std::sqrt(low));
+      sieve.pre_sieve(primes, i, low, high);
+
       uint64_t start = dist(gen) % high;
       uint64_t stop  = dist(gen) % high;
 

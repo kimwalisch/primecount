@@ -5,7 +5,7 @@
 ///         sizes from 64 to 1024 bytes, including their AVX2,
 ///         AVX512 and ARM SVE variants.
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -162,7 +162,7 @@ void test(const char* kernel,
         }
       }
 
-      sieve.cross_off_count(primes[b], b);
+      sieve.cross_off(primes[b], b);
     }
   }
 

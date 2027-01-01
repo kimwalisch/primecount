@@ -118,14 +118,13 @@ class Sieve
 {
 public:
   /// Initialized by init_count_method(), valid
-  /// until the next cross_off_count().
+  /// until the next cross_off().
   CountState countState;
 
   Sieve(uint64_t low, uint64_t segment_size, uint64_t primes_size, double leaf_dist);
   uint64_t count_range(uint64_t start, uint64_t stop) const;
   void init_counter(uint64_t low, uint64_t high);
   void cross_off(uint64_t prime, uint64_t i);
-  void cross_off_count(uint64_t prime, uint64_t i);
   void init_count_method(int64_t leaves, int64_t max_stop);
   static uint64_t align_segment_size(uint64_t size);
 
@@ -179,7 +178,7 @@ public:
     resize_sieve(low, high);
 
     for (uint64_t i = primePi + 1; i <= max_i; i++)
-      cross_off(primes[i], i);
+      cross_off_kernel<PRE_SIEVE>(primes[i], i);
   }
 
   /// The leaves x / (p * m) of consecutive m are about
@@ -296,19 +295,6 @@ private:
     LARGE_PRIME
   };
 
-  void add(uint64_t prime, uint64_t i);
-  void allocate_counter(uint64_t segment_size, double leaf_dist);
-  void reset_counter();
-  template <CrossOffMode MODE>
-  void cross_off_unrolled(uint64_t prime, uint64_t i);
-  void resize_sieve(uint64_t low, uint64_t high);
-  uint64_t pre_sieve(uint64_t max_i, uint64_t low);
-  uint64_t segment_size() const;
-  static const Array<uint64_t, 240> unset_smaller;
-  static const Array<uint64_t, 240> unset_larger;
-  static const Array<uint64_t, 16> first_words;
-  static const Array<uint32_t, 16> first_counters;
-
   struct PrimeState
   {
     uint32_t multiple;
@@ -335,6 +321,19 @@ private:
       return counter[pos];
     }
   };
+
+  void add(uint64_t prime, uint64_t i);
+  void allocate_counter(uint64_t segment_size, double leaf_dist);
+  void reset_counter();
+  template <CrossOffMode MODE>
+  void cross_off_kernel(uint64_t prime, uint64_t i);
+  void resize_sieve(uint64_t low, uint64_t high);
+  uint64_t pre_sieve(uint64_t max_i, uint64_t low);
+  uint64_t segment_size() const;
+  static const Array<uint64_t, 240> unset_smaller;
+  static const Array<uint64_t, 240> unset_larger;
+  static const Array<uint64_t, 16> first_words;
+  static const Array<uint32_t, 16> first_counters;
 
   uint64_t start_ = 0;
   uint64_t prev_stop_ = 0;

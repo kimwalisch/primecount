@@ -24,7 +24,7 @@
 ///        https://github.com/kimwalisch/primecount/blob/master/doc/Hard-Special-Leaves-SIMD-Filtering.pdf
 ///        https://github.com/kimwalisch/primecount/blob/master/doc/Hard-Special-Leaves.pdf
 ///
-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
+/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
 ///
 /// This file is distributed under the BSD License. See the COPYING
 /// file in the top level directory.
@@ -419,7 +419,7 @@ T D_thread_avx2(T x,
       }
 
       phi[b] += sieve.get_total_count();
-      sieve.cross_off_count(prime, b);
+      sieve.cross_off(prime, b);
     }
 
     // For the remaining b <= pi_x14
@@ -445,7 +445,7 @@ T D_thread_avx2(T x,
 
       sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
       phi[b] += sieve.get_total_count();
-      sieve.cross_off_count(prime, b);
+      sieve.cross_off(prime, b);
     }
 
     next_segment:;

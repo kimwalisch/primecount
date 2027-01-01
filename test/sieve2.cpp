@@ -1,6 +1,6 @@
 ///
 /// @file   sieve2.cpp
-/// @brief  Test Sieve::cross_off_count() which removes the
+/// @brief  Test Sieve::cross_off() which removes the
 ///         multiples of a prime from the sieve array and updates
 ///         the total count of unsieved elements by the number of
 ///         multiples that have been crossed off for the first
@@ -41,7 +41,7 @@ void check(bool OK, uint64_t low, uint64_t prime)
 ///
 void test(uint64_t limit, uint64_t segment_size)
 {
-  std::cout << "sieve.cross_off_count(), limit = " << limit
+  std::cout << "sieve.cross_off(), limit = " << limit
             << ", segment_size = " << segment_size;
 
   auto primes = generate_primes<uint32_t>(isqrt(limit));
@@ -68,7 +68,7 @@ void test(uint64_t limit, uint64_t segment_size)
       else
       {
         uint64_t prev_count = sieve.get_total_count();
-        sieve.cross_off_count(primes[i], i);
+        sieve.cross_off(primes[i], i);
         cnt1 = prev_count - sieve.get_total_count();
         total1 = sieve.count_counter(high - 1 - low);
       }
