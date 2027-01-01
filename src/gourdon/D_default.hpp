@@ -5,9 +5,8 @@
 ///        The D formula is very similar to the formula of the hard
 ///        special leaves in the Deleglise-Rivat algorithm. Hence
 ///        this algorithm is very similar to S2_hard.cpp, except
-///        that this implementation filters square free leaves
-///        without branches and counts each leaf as soon as its
-///        position is computed.
+///        that in this implementation the square free leaves have
+///        been more heavily optimized (branchfree + CPU pipelining).
 ///
 ///        primecount's D formula differs from Gourdon's original
 ///        D formula: for the primes (x/y)^(1/3) < p <= sqrt(y),
@@ -54,65 +53,89 @@ using namespace primecount;
 /// Compute the contribution of the next m_count special leaves
 /// that are composed of a prime and a square free number.
 ///
+/// The positions (xp/m - low) are calculated 8 leaves ahead of
+/// the counting. This way the CPU executes the slow divisions
+/// in parallel with the counting, but the counting and its
+/// branch predictions don't have to wait for the divisions.
+///
+/// For count_counter() all positions are calculated before the
+/// counting: it updates member variables for each leaf, and an
+/// additional store per leaf made it 2x slower on Apple M2.
+///
+template <CountMethod METHOD, typename T, typename Index, typename FactorTable>
+NOINLINE T sum_pm_default(T xp,
+                          int64_t low,
+                          int64_t phi_b,
+                          std::size_t m_count,
+                          const Array<Index, 128>& m_indexes,
+                          Array<int64_t, 128>& xpm_low,
+                          const FactorTable& factor,
+                          Sieve& sieve)
+{
+  std::size_t distance = (METHOD == COUNT_COUNTER) ? m_count : 8;
+  std::size_t n = min(m_count, distance);
+
+  NO_UNROLL_LOOP
+  for (std::size_t i = 0; i < n; i++)
+  {
+    int64_t m = factor.to_number(m_indexes[i]);
+    xpm_low[i] = fast_div64(xp, m) - low;
+  }
+
+  T sum = 0;
+  CountState state = sieve.countState;
+  std::size_t i = 0;
+
+  for (; i + distance < m_count; i++)
+  {
+    int64_t m = factor.to_number(m_indexes[i + distance]);
+    xpm_low[i + distance] = fast_div64(xp, m) - low;
+
+    int64_t stop = xpm_low[i];
+    int64_t count = (METHOD == COUNT_BLOCK)  ? sieve.count_block(stop)
+                  : (METHOD == COUNT_PREFIX) ? sieve.count_prefix(stop)
+                  : (METHOD == COUNT_SCAN)   ? sieve.count_scan(stop, state)
+                                             : sieve.count_counter(stop);
+    int64_t phi_xpm = phi_b + count;
+    sum -= factor.mu(m_indexes[i]) * phi_xpm;
+  }
+
+  NO_UNROLL_LOOP
+  for (; i < m_count; i++)
+  {
+    int64_t stop = xpm_low[i];
+    int64_t count = (METHOD == COUNT_BLOCK)  ? sieve.count_block(stop)
+                  : (METHOD == COUNT_PREFIX) ? sieve.count_prefix(stop)
+                  : (METHOD == COUNT_SCAN)   ? sieve.count_scan(stop, state)
+                                             : sieve.count_counter(stop);
+    int64_t phi_xpm = phi_b + count;
+    sum -= factor.mu(m_indexes[i]) * phi_xpm;
+  }
+
+  if (METHOD == COUNT_SCAN)
+    sieve.countState = state;
+
+  return sum;
+}
+
 template <typename T, typename Index, typename FactorTable>
 NOINLINE T D_pm_default(T xp,
                         int64_t low,
                         int64_t phi_b,
                         std::size_t m_count,
                         const Array<Index, 128>& m_indexes,
+                        Array<int64_t, 128>& xpm_low,
                         const FactorTable& factor,
                         Sieve& sieve)
 {
-  T sum = 0;
-  CountState state = sieve.countState;
-
-  if (state.method == COUNT_BLOCK)
+  switch (sieve.countState.method)
   {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t index = m_indexes[i];
-      int64_t xpm = fast_div64(xp, factor.to_number(index));
-      int64_t count = sieve.count_block(xpm - low);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(index) * phi_xpm;
-    }
+    case COUNT_BLOCK:   return sum_pm_default<COUNT_BLOCK>  (xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    case COUNT_PREFIX:  return sum_pm_default<COUNT_PREFIX> (xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    case COUNT_SCAN:    return sum_pm_default<COUNT_SCAN>   (xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    case COUNT_COUNTER: return sum_pm_default<COUNT_COUNTER>(xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    default: UNREACHABLE;
   }
-  else if (state.method == COUNT_PREFIX)
-  {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t index = m_indexes[i];
-      int64_t xpm = fast_div64(xp, factor.to_number(index));
-      int64_t count = sieve.count_prefix(xpm - low);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(index) * phi_xpm;
-    }
-  }
-  else if (state.method == COUNT_SCAN)
-  {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t index = m_indexes[i];
-      int64_t xpm = fast_div64(xp, factor.to_number(index));
-      int64_t count = sieve.count_scan(xpm - low, state);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(index) * phi_xpm;
-    }
-    sieve.countState = state;
-  }
-  else
-  {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t index = m_indexes[i];
-      int64_t xpm = fast_div64(xp, factor.to_number(index));
-      int64_t count = sieve.count_counter(xpm - low);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(index) * phi_xpm;
-    }
-  }
-
-  return sum;
 }
 
 /// Compute the contribution of the special leaves
@@ -214,6 +237,7 @@ T D_thread_default(T x,
 
   INDETERMINATE Array<uint32_t, 128> m_indexes32;
   INDETERMINATE Array< int64_t, 128> m_indexes64;
+  INDETERMINATE Array< int64_t, 128> xpm_low;
   const auto* factor_table = factor.data();
 
   // Segmented sieve of Eratosthenes
@@ -289,7 +313,7 @@ T D_thread_default(T x,
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            sum += D_pm_default(xp, low, phi[b], m_count, m_indexes32, factor, sieve);
+            sum += D_pm_default(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -302,7 +326,7 @@ T D_thread_default(T x,
         }
 
         // Process the last few m values
-        sum += D_pm_default(xp, low, phi[b], m_count, m_indexes32, factor, sieve);
+        sum += D_pm_default(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
       }
       else // 64-bit code path
       {
@@ -326,7 +350,7 @@ T D_thread_default(T x,
             // Process the next few special leaves that are
             // composed of a prime and a square free number:
             // low <= x / (primes[b] * m) < high
-            sum += D_pm_default(xp, low, phi[b], m_count, m_indexes64, factor, sieve);
+            sum += D_pm_default(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
             m_count = 0;
           }
         }
@@ -339,7 +363,7 @@ T D_thread_default(T x,
         }
 
         // Process the last few m values
-        sum += D_pm_default(xp, low, phi[b], m_count, m_indexes64, factor, sieve);
+        sum += D_pm_default(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
       }
 
       phi[b] += sieve.get_total_count();

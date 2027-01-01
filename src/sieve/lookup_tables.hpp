@@ -240,16 +240,18 @@ const Array<uint64_t, 240> Sieve::unset_larger =
 /// &first_words[8 - n] points to 8 masks:
 /// the first n masks are ~0 and the other masks are 0.
 /// Used to count the first n of 8 consecutive words
-/// without branches.
+/// without branches. The array is aligned to its size
+/// because loading masks across a page boundary is slow,
+/// it slowed down D(x) by up to 37% on Apple M2.
 ///
-const Array<uint64_t, 16> Sieve::first_words =
+alignas(128) const Array<uint64_t, 16> Sieve::first_words =
 {
   ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull, ~0ull,
   0, 0, 0, 0, 0, 0, 0, 0
 };
 
 /// Same as first_words but for 32-bit counters
-const Array<uint32_t, 16> Sieve::first_counters =
+alignas(64) const Array<uint32_t, 16> Sieve::first_counters =
 {
   ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u,
   0, 0, 0, 0, 0, 0, 0, 0

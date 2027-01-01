@@ -108,7 +108,65 @@ ALWAYS_INLINE uint32_t mask_count8_arm_neon(const uint32_t* factor_table,
 
 /// Compute the contribution of the next m_count special leaves
 /// that are composed of a prime and a square free number.
+/// The positions (xp/m - low) are calculated 8 leaves ahead of
+/// the counting, see sum_pm_default() in D_default.hpp.
 ///
+template <CountMethod METHOD, typename T, typename Index, typename FactorTable>
+NOINLINE T sum_pm_arm_neon(T xp,
+                           int64_t low,
+                           int64_t phi_b,
+                           std::size_t m_count,
+                           const Array<Index, 128>& m_indexes,
+                           Array<int64_t, 128>& xpm_low,
+                           const FactorTable& factor,
+                           Sieve& sieve)
+{
+  std::size_t distance = (METHOD == COUNT_COUNTER) ? m_count : 8;
+  std::size_t n = min(m_count, distance);
+
+  NO_UNROLL_LOOP
+  for (std::size_t i = 0; i < n; i++)
+  {
+    int64_t m = factor.to_number(m_indexes[i]);
+    xpm_low[i] = fast_div64(xp, m) - low;
+  }
+
+  T sum = 0;
+  CountState state = sieve.countState;
+  std::size_t i = 0;
+
+  for (; i + distance < m_count; i++)
+  {
+    int64_t m = factor.to_number(m_indexes[i + distance]);
+    xpm_low[i + distance] = fast_div64(xp, m) - low;
+
+    int64_t stop = xpm_low[i];
+    int64_t count = (METHOD == COUNT_BLOCK)  ? sieve.count_block(stop)
+                  : (METHOD == COUNT_PREFIX) ? sieve.count_prefix(stop)
+                  : (METHOD == COUNT_SCAN)   ? sieve.count_scan(stop, state)
+                                             : sieve.count_counter(stop);
+    int64_t phi_xpm = phi_b + count;
+    sum -= factor.mu(m_indexes[i]) * phi_xpm;
+  }
+
+  NO_UNROLL_LOOP
+  for (; i < m_count; i++)
+  {
+    int64_t stop = xpm_low[i];
+    int64_t count = (METHOD == COUNT_BLOCK)  ? sieve.count_block(stop)
+                  : (METHOD == COUNT_PREFIX) ? sieve.count_prefix(stop)
+                  : (METHOD == COUNT_SCAN)   ? sieve.count_scan(stop, state)
+                                             : sieve.count_counter(stop);
+    int64_t phi_xpm = phi_b + count;
+    sum -= factor.mu(m_indexes[i]) * phi_xpm;
+  }
+
+  if (METHOD == COUNT_SCAN)
+    sieve.countState = state;
+
+  return sum;
+}
+
 template <typename T, typename Index, typename FactorTable>
 NOINLINE T D_pm_arm_neon(T xp,
                          int64_t low,
@@ -119,55 +177,14 @@ NOINLINE T D_pm_arm_neon(T xp,
                          const FactorTable& factor,
                          Sieve& sieve)
 {
-  // Batch calculate (xp/m - low) to improve CPU pipelining
-  for (std::size_t i = 0; i < m_count; i++)
+  switch (sieve.countState.method)
   {
-    int64_t m = factor.to_number(m_indexes[i]);
-    xpm_low[i] = fast_div64(xp, m) - low;
+    case COUNT_BLOCK:   return sum_pm_arm_neon<COUNT_BLOCK>  (xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    case COUNT_PREFIX:  return sum_pm_arm_neon<COUNT_PREFIX> (xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    case COUNT_SCAN:    return sum_pm_arm_neon<COUNT_SCAN>   (xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    case COUNT_COUNTER: return sum_pm_arm_neon<COUNT_COUNTER>(xp, low, phi_b, m_count, m_indexes, xpm_low, factor, sieve);
+    default: UNREACHABLE;
   }
-
-  T sum = 0;
-  CountState state = sieve.countState;
-
-  if (state.method == COUNT_BLOCK)
-  {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t count = sieve.count_block(xpm_low[i]);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
-    }
-  }
-  else if (state.method == COUNT_PREFIX)
-  {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t count = sieve.count_prefix(xpm_low[i]);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
-    }
-  }
-  else if (state.method == COUNT_SCAN)
-  {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t count = sieve.count_scan(xpm_low[i], state);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
-    }
-    sieve.countState = state;
-  }
-  else
-  {
-    for (std::size_t i = 0; i < m_count; i++)
-    {
-      int64_t count = sieve.count_counter(xpm_low[i]);
-      int64_t phi_xpm = phi_b + count;
-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
-    }
-  }
-
-  return sum;
 }
 
 /// Compute the contribution of the special leaves
