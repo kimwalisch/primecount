@@ -1,0 +1,11 @@
+--- a/src/sieve/Sieve.cpp
++++ b/src/sieve/Sieve.cpp
+@@ -716,7 +716,7 @@
+   //
+   // The factor 4 here is a tuning parameter that selects
+   // which primes use the algorithm optimized for small primes.
+-  if (prime <= (4ull << counter_log2_dist))
++  if (prime < 400 && prime <= (4ull << counter_log2_dist))
+     cross_off_kernel<SMALL_PRIME>(prime, i);
+   else
+     cross_off_kernel<LARGE_PRIME>(prime, i);

@@ -1,0 +1,39 @@
+
+=== pi_gourdon_64(x) ===
+pi(x) = A - B + C + D + Phi0 + Sigma
+x = 1000000000000000000
+y = 67144000
+k = 8
+x_star = 31622
+alpha = 67.144
+threads = 16
+
+=== Sigma(x, y) ===
+[KStatus: 100%
+Sigma = 304022378864100
+Seconds: 0.002
+
+=== Phi0(x, y) ===
+[KStatus: 100%
+Phi0 = 49203143858680
+Seconds: 0.015
+
+=== AC(x, y) ===
+Algorithm: FastDivider
+[KSegments: 0/31503[KSegments: 52/31503[KSegments: 76/31503[KSegments: 116/31503[KSegments: 161/31503[KSegments: 251/31503[KSegments: 383/31503[KSegments: 656/31503[KSegments: 1381/31503[KStatus: 100%
+A + C = 10904681635556680
+Seconds: 0.906
+
+=== B(x, y) ===
+[KStatus: 0%[KStatus: 40%[KStatus: 94%[KStatus: 100%
+B = 6642155983927684
+Seconds: 0.218
+
+=== D(x, y) ===
+Algorithm: AVX2
+[KStatus: 0%[KStatus: 3%[KStatus: 16%[KStatus: 30%[KStatus: 41%[KStatus: 45%[KStatus: 56%[KStatus: 65%[KStatus: 79%[KStatus: 87%[KStatus: 94%[KStatus: 99%[KStatus: 100%
+D = 20124203113389084
+Seconds: 1.496
+
+24739954287740860
+Seconds: 2.640

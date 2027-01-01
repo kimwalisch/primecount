@@ -1,0 +1,311 @@
+--- a/src/sieve/Sieve.cpp
++++ b/src/sieve/Sieve.cpp
+@@ -421,13 +421,14 @@
+         } \
+         count += is_bit; \
+       } \
+-      else if (MODE == LARGE_PRIME) \
++      else if (MODE == LARGE_PRIME || MODE == TOTAL_ONLY) \
+       { \
+         uint64_t index = (pos); \
+         std::size_t sieve_byte = sieve[index]; \
+         sieve[index] = uint8_t(sieve_byte & ~(1 << bit)); \
+         std::size_t is_bit = (sieve_byte >> bit) & 1; \
+-        counter[index >> counter_log2_dist] -= uint32_t(is_bit); \
++        if (MODE == LARGE_PRIME) \
++          counter[index >> counter_log2_dist] -= uint32_t(is_bit); \
+         count += is_bit; \
+       } \
+     }
+@@ -700,6 +701,17 @@
+ /// removed for the first time i.e. the count of sieved elements
+ /// whose least prime factor is the i-th prime.
+ ///
++void Sieve::cross_off_total(uint64_t prime, uint64_t i)
++{
++  cross_off_kernel<TOTAL_ONLY>(prime, i);
++}
++
++void Sieve::cross_off_recount(uint64_t prime, uint64_t i)
++{
++  cross_off_kernel<PRE_SIEVE>(prime, i);
++  init_counter(0, segment_size());
++}
++
+ void Sieve::cross_off(uint64_t prime, uint64_t i)
+ {
+   reset_counter();
+--- a/src/sieve/Sieve.hpp
++++ b/src/sieve/Sieve.hpp
+@@ -125,6 +125,8 @@
+   uint64_t count_range(uint64_t start, uint64_t stop) const;
+   void init_counter(uint64_t low, uint64_t high);
+   void cross_off(uint64_t prime, uint64_t i);
++  void cross_off_total(uint64_t prime, uint64_t i);
++  void cross_off_recount(uint64_t prime, uint64_t i);
+   void init_count_method(int64_t leaves, int64_t max_stop);
+   static uint64_t align_segment_size(uint64_t size);
+ 
+@@ -291,6 +293,7 @@
+   enum CrossOffMode
+   {
+     PRE_SIEVE,
++    TOTAL_ONLY,
+     SMALL_PRIME,
+     LARGE_PRIME
+   };
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -284,12 +284,25 @@
+     sieve.pre_sieve(primes, min_b - 1, low, high);
+     sieve.init_counter(low, high);
+     int64_t b = min_b;
++    int64_t first = pi[min(xy / high, x14)] + 1;
++    int64_t top = min(max_b, pi[min(isqrt(high - 1), x14)]);
++    first = min(first, top + 1);
++
++    // Advance phi even when this prime has no leaves in the segment.
++    for (; b < first; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      if (b + 1 == first && first <= top)
++        sieve.cross_off_recount(primes[b], b);
++      else
++        sieve.cross_off_total(primes[b], b);
++    }
+ 
+     // For k + 1 <= b <= pi_sqrty
+     // Find all special leaves in the current segment that are
+     // composed of a prime and a square free number:
+     // low <= x / (primes[b] * m) < high
+-    for (int64_t last = min(pi_sqrty, max_b); b <= last; b++)
++    for (int64_t last = min(pi_sqrty, top); b <= last; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -407,7 +420,7 @@
+     // Find all special leaves in the current segment
+     // that are composed of 2 primes:
+     // low <= x / (primes[b] * primes[l]) < high
+-    for (; b <= max_b; b++)
++    for (; b <= top; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -429,6 +442,12 @@
+       sieve.cross_off(prime, b);
+     }
+ 
++    for (; b <= max_b; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      sieve.cross_off_total(primes[b], b);
++    }
++
+     next_segment:;
+   }
+ 
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -298,12 +298,25 @@
+     sieve.pre_sieve(primes, min_b - 1, low, high);
+     sieve.init_counter(low, high);
+     int64_t b = min_b;
++    int64_t first = pi[min(xy / high, x14)] + 1;
++    int64_t top = min(max_b, pi[min(isqrt(high - 1), x14)]);
++    first = min(first, top + 1);
++
++    // Advance phi even when this prime has no leaves in the segment.
++    for (; b < first; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      if (b + 1 == first && first <= top)
++        sieve.cross_off_recount(primes[b], b);
++      else
++        sieve.cross_off_total(primes[b], b);
++    }
+ 
+     // For k + 1 <= b <= pi_sqrty
+     // Find all special leaves in the current segment that are
+     // composed of a prime and a square free number:
+     // low <= x / (primes[b] * m) < high
+-    for (int64_t last = min(pi_sqrty, max_b); b <= last; b++)
++    for (int64_t last = min(pi_sqrty, top); b <= last; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -446,7 +459,7 @@
+     // Find all special leaves in the current segment
+     // that are composed of 2 primes:
+     // low <= x / (primes[b] * primes[l]) < high
+-    for (; b <= max_b; b++)
++    for (; b <= top; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -468,6 +481,12 @@
+       sieve.cross_off(prime, b);
+     }
+ 
++    for (; b <= max_b; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      sieve.cross_off_total(primes[b], b);
++    }
++
+     next_segment:;
+   }
+ 
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -299,12 +299,25 @@
+     sieve.pre_sieve(primes, min_b - 1, low, high);
+     sieve.init_counter(low, high);
+     int64_t b = min_b;
++    int64_t first = pi[min(xy / high, x14)] + 1;
++    int64_t top = min(max_b, pi[min(isqrt(high - 1), x14)]);
++    first = min(first, top + 1);
++
++    // Advance phi even when this prime has no leaves in the segment.
++    for (; b < first; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      if (b + 1 == first && first <= top)
++        sieve.cross_off_recount(primes[b], b);
++      else
++        sieve.cross_off_total(primes[b], b);
++    }
+ 
+     // For k + 1 <= b <= pi_sqrty
+     // Find all special leaves in the current segment that are
+     // composed of a prime and a square free number:
+     // low <= x / (primes[b] * m) < high
+-    for (int64_t last = min(pi_sqrty, max_b); b <= last; b++)
++    for (int64_t last = min(pi_sqrty, top); b <= last; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -426,7 +439,7 @@
+     // Find all special leaves in the current segment
+     // that are composed of 2 primes:
+     // low <= x / (primes[b] * primes[l]) < high
+-    for (; b <= max_b; b++)
++    for (; b <= top; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -448,6 +461,12 @@
+       sieve.cross_off(prime, b);
+     }
+ 
++    for (; b <= max_b; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      sieve.cross_off_total(primes[b], b);
++    }
++
+     next_segment:;
+   }
+ 
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -341,12 +341,25 @@
+     sieve.pre_sieve(primes, min_b - 1, low, high);
+     sieve.init_counter(low, high);
+     int64_t b = min_b;
++    int64_t first = pi[min(xy / high, x14)] + 1;
++    int64_t top = min(max_b, pi[min(isqrt(high - 1), x14)]);
++    first = min(first, top + 1);
++
++    // Advance phi even when this prime has no leaves in the segment.
++    for (; b < first; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      if (b + 1 == first && first <= top)
++        sieve.cross_off_recount(primes[b], b);
++      else
++        sieve.cross_off_total(primes[b], b);
++    }
+ 
+     // For k + 1 <= b <= pi_sqrty
+     // Find all special leaves in the current segment that are
+     // composed of a prime and a square free number:
+     // low <= x / (primes[b] * m) < high
+-    for (int64_t last = min(pi_sqrty, max_b); b <= last; b++)
++    for (int64_t last = min(pi_sqrty, top); b <= last; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -469,7 +482,7 @@
+     // Find all special leaves in the current segment
+     // that are composed of 2 primes:
+     // low <= x / (primes[b] * primes[l]) < high
+-    for (; b <= max_b; b++)
++    for (; b <= top; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -491,6 +504,12 @@
+       sieve.cross_off(prime, b);
+     }
+ 
++    for (; b <= max_b; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      sieve.cross_off_total(primes[b], b);
++    }
++
+     next_segment:;
+   }
+ 
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -228,12 +228,25 @@
+     sieve.pre_sieve(primes, min_b - 1, low, high);
+     sieve.init_counter(low, high);
+     int64_t b = min_b;
++    int64_t first = pi[min(xy / high, x14)] + 1;
++    int64_t top = min(max_b, pi[min(isqrt(high - 1), x14)]);
++    first = min(first, top + 1);
++
++    // Advance phi even when this prime has no leaves in the segment.
++    for (; b < first; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      if (b + 1 == first && first <= top)
++        sieve.cross_off_recount(primes[b], b);
++      else
++        sieve.cross_off_total(primes[b], b);
++    }
+ 
+     // For k + 1 <= b <= pi_sqrty
+     // Find all special leaves in the current segment that are
+     // composed of a prime and a square free number:
+     // low <= x / (primes[b] * m) < high
+-    for (int64_t last = min(pi_sqrty, max_b); b <= last; b++)
++    for (int64_t last = min(pi_sqrty, top); b <= last; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -350,7 +363,7 @@
+     // Find all special leaves in the current segment
+     // that are composed of 2 primes:
+     // low <= x / (primes[b] * primes[l]) < high
+-    for (; b <= max_b; b++)
++    for (; b <= top; b++)
+     {
+       int64_t prime = primes[b];
+       T xp = x / prime;
+@@ -372,6 +385,12 @@
+       sieve.cross_off(prime, b);
+     }
+ 
++    for (; b <= max_b; b++)
++    {
++      phi[b] += sieve.get_total_count();
++      sieve.cross_off_total(primes[b], b);
++    }
++
+     next_segment:;
+   }
+ 

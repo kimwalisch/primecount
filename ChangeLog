@@ -1,5 +1,6 @@
 Changes in primecount-9.2, 2027-01-01
 
+* D_avx2.hpp, D_default.hpp: Compute each leaf position in the counting loop, up to 1.14x faster D(x) on x64.
 * count_*.hpp: Use one header per SIMD instruction set, replace the SIEVE_COUNT_* macros with inline methods.
 * count_*.hpp: Add count_scan() which counts very dense hard special leaves without the counter array, 1.07x faster D(x) on ARM64.
 * Sieve.hpp: Pass the state of count_scan() as a CountState parameter, so that compilers can keep it in registers.

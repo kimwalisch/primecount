@@ -1,0 +1,55 @@
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -262,7 +262,7 @@
+ 
+   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
+   double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+-  Sieve sieve(low, segment_size, max_b, leaf_dist);
++  Sieve sieve(low, segment_size, max_b, sizeof(T) == 8 ? 0 : leaf_dist);
+   Vector<SemiprimeEvent> events;
+   SemiprimeEventSorter sorter;
+   thread.init_time = get_time();
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -276,7 +276,7 @@
+ 
+   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
+   double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+-  Sieve sieve(low, segment_size, max_b, leaf_dist);
++  Sieve sieve(low, segment_size, max_b, sizeof(T) == 8 ? 0 : leaf_dist);
+   Vector<SemiprimeEvent> events;
+   SemiprimeEventSorter sorter;
+   thread.init_time = get_time();
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -277,7 +277,7 @@
+ 
+   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
+   double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+-  Sieve sieve(low, segment_size, max_b, leaf_dist);
++  Sieve sieve(low, segment_size, max_b, sizeof(T) == 8 ? 0 : leaf_dist);
+   Vector<SemiprimeEvent> events;
+   SemiprimeEventSorter sorter;
+   thread.init_time = get_time();
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -312,7 +312,7 @@
+ 
+   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
+   double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+-  Sieve sieve(low, segment_size, max_b, leaf_dist);
++  Sieve sieve(low, segment_size, max_b, sizeof(T) == 8 ? 0 : leaf_dist);
+   Vector<SemiprimeEvent> events;
+   SemiprimeEventSorter sorter;
+   thread.init_time = get_time();
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -206,7 +206,7 @@
+ 
+   Vector<int64_t> phi = phi_vector(low, max_b, primes, pi);
+   double leaf_dist = Sieve::get_leaf_dist(x, low, primes[max_b], segment_size);
+-  Sieve sieve(low, segment_size, max_b, leaf_dist);
++  Sieve sieve(low, segment_size, max_b, sizeof(T) == 8 ? 0 : leaf_dist);
+   Vector<SemiprimeEvent> events;
+   SemiprimeEventSorter sorter;
+   thread.init_time = get_time();

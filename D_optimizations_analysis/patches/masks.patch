@@ -1,0 +1,24 @@
+--- a/src/sieve/count_avx2.hpp
++++ b/src/sieve/count_avx2.hpp
+@@ -12,7 +12,7 @@
+ ///        In-depth description of this algorithm:
+ ///        https://github.com/kimwalisch/primecount/blob/master/doc/Hard-Special-Leaves.pdf
+ ///
+-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
++/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
+ ///
+ /// This file is distributed under the BSD License. See the COPYING
+ /// file in the top level directory.
+@@ -155,9 +155,9 @@
+   __m256i lookup = _mm256_setr_epi8(
+     0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
+     0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4);
+-  __m256i vword = _mm256_set1_epi64x(word % 8);
+-  __m256i mask0 = _mm256_cmpgt_epi64(vword, _mm256_setr_epi64x(0, 1, 2, 3));
+-  __m256i mask1 = _mm256_cmpgt_epi64(vword, _mm256_setr_epi64x(4, 5, 6, 7));
++  const uint64_t* mask = &first_words[8 - word % 8];
++  __m256i mask0 = _mm256_loadu_si256((const __m256i*) mask);
++  __m256i mask1 = _mm256_loadu_si256((const __m256i*) (mask + 4));
+   __m256i vec0 = _mm256_loadu_si256((const __m256i*) &sieve[0]);
+   __m256i vec1 = _mm256_loadu_si256((const __m256i*) &sieve[4]);
+ 

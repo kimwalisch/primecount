@@ -1,0 +1,10 @@
+inlinepm-gcc OK
+inlinepm-native-gcc OK
+base-native-gcc OK
+inlinepm-native-clang OK
+base-native-clang OK
+inlinepm-clang OK
+base-scalar-gcc OK
+plainpm-scalar-gcc OK
+plainpm-scalar-clang OK
+base-scalar-clang OK

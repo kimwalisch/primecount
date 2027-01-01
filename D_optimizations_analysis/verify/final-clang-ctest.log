@@ -1,0 +1,145 @@
+Test project /tmp/pc-rustd-jan1/final-clang
+      Start  1: FastDivider
+      Start  2: Li
+      Start  3: P2
+      Start  4: P3
+ 1/70 Test  #2: Li ...............................   Passed    0.01 sec
+      Start  5: PiTable
+ 2/70 Test  #1: FastDivider ......................   Passed    0.05 sec
+      Start  6: RiemannR
+ 3/70 Test  #6: RiemannR .........................   Passed    0.01 sec
+      Start  7: RiemannR_psi
+ 4/70 Test  #3: P2 ...............................   Passed    0.07 sec
+      Start  8: StatusS2
+ 5/70 Test  #8: StatusS2 .........................   Passed    0.02 sec
+      Start  9: ThreadPool
+ 6/70 Test  #5: PiTable ..........................   Passed    0.10 sec
+      Start 10: calculator
+ 7/70 Test  #4: P3 ...............................   Passed    0.12 sec
+      Start 11: cpuid
+ 8/70 Test #11: cpuid ............................   Passed    0.00 sec
+      Start 12: fast_div
+ 9/70 Test #12: fast_div .........................   Passed    0.03 sec
+      Start 13: generate_lpf
+10/70 Test #13: generate_lpf .....................   Passed    0.02 sec
+      Start 14: get_primes
+11/70 Test #14: get_primes .......................   Passed    0.03 sec
+      Start 15: helfgott_prime_sieve
+12/70 Test  #9: ThreadPool .......................   Passed    0.11 sec
+      Start 16: ilog2
+13/70 Test  #7: RiemannR_psi .....................   Passed    0.19 sec
+      Start 17: int128
+14/70 Test #16: ilog2 ............................   Passed    0.04 sec
+      Start 18: ipow
+15/70 Test #10: calculator .......................   Passed    0.15 sec
+16/70 Test #17: int128 ...........................   Passed    0.00 sec
+      Start 19: iroot
+      Start 20: isqrt
+17/70 Test #18: ipow .............................   Passed    0.00 sec
+      Start 21: isqrt_constexpr
+18/70 Test #20: isqrt ............................   Passed    0.00 sec
+      Start 22: min
+19/70 Test #21: isqrt_constexpr ..................   Passed    0.00 sec
+      Start 23: moebius
+20/70 Test #22: min ..............................   Passed    0.00 sec
+      Start 24: next_power_of_2
+21/70 Test #23: moebius ..........................   Passed    0.00 sec
+      Start 25: nth_prime_tiny
+22/70 Test #24: next_power_of_2 ..................   Passed    0.00 sec
+      Start 26: phi
+23/70 Test #25: nth_prime_tiny ...................   Passed    0.00 sec
+      Start 27: phi_tiny
+24/70 Test #19: iroot ............................   Passed    0.02 sec
+      Start 28: phi_vector
+25/70 Test #27: phi_tiny .........................   Passed    0.06 sec
+      Start 29: pi_cache
+26/70 Test #15: helfgott_prime_sieve .............   Passed    0.13 sec
+      Start 30: pi_legendre
+27/70 Test #28: phi_vector .......................   Passed    0.08 sec
+      Start 31: pi_lehmer
+28/70 Test #29: pi_cache .........................   Passed    0.02 sec
+      Start 32: pi_meissel
+29/70 Test #30: pi_legendre ......................   Passed    0.04 sec
+      Start 33: pi_primesieve
+30/70 Test #33: pi_primesieve ....................   Passed    0.04 sec
+      Start 34: sieve1
+31/70 Test #34: sieve1 ...........................   Passed    0.09 sec
+      Start 35: sieve2
+32/70 Test #26: phi ..............................   Passed    0.28 sec
+      Start 36: sieve3
+33/70 Test #36: sieve3 ...........................   Passed    0.01 sec
+      Start 37: vector
+34/70 Test #37: vector ...........................   Passed    0.00 sec
+      Start 38: BinaryIndexedTree
+35/70 Test #32: pi_meissel .......................   Passed    0.34 sec
+      Start 39: FactorTable
+36/70 Test #35: sieve2 ...........................   Passed    0.21 sec
+      Start 40: S1
+37/70 Test #40: S1 ...............................   Passed    0.00 sec
+      Start 41: S1_alpha
+38/70 Test #31: pi_lehmer ........................   Passed    0.38 sec
+      Start 42: alpha_lmo
+39/70 Test #38: BinaryIndexedTree ................   Passed    0.19 sec
+      Start 43: pi_lmo1
+40/70 Test #39: FactorTable ......................   Passed    0.07 sec
+      Start 44: pi_lmo2
+41/70 Test #43: pi_lmo1 ..........................   Passed    0.12 sec
+      Start 45: pi_lmo3
+42/70 Test #41: S1_alpha .........................   Passed    0.18 sec
+      Start 46: pi_lmo4
+43/70 Test #44: pi_lmo2 ..........................   Passed    0.15 sec
+      Start 47: pi_lmo5
+44/70 Test #45: pi_lmo3 ..........................   Passed    0.18 sec
+      Start 48: pi_lmo_parallel
+45/70 Test #46: pi_lmo4 ..........................   Passed    0.19 sec
+      Start 49: S2
+46/70 Test #42: alpha_lmo ........................   Passed    0.45 sec
+      Start 50: S2_easy
+47/70 Test #49: S2 ...............................   Passed    0.11 sec
+      Start 51: S2_easy_alpha
+48/70 Test #47: pi_lmo5 ..........................   Passed    0.28 sec
+      Start 52: S2_hard
+49/70 Test #51: S2_easy_alpha ....................   Passed    0.06 sec
+      Start 53: S2_hard_alpha
+50/70 Test #52: S2_hard ..........................   Passed    0.08 sec
+      Start 54: S2_trivial
+51/70 Test #54: S2_trivial .......................   Passed    0.01 sec
+      Start 55: S2_trivial_alpha
+52/70 Test #48: pi_lmo_parallel ..................   Passed    0.26 sec
+      Start 56: alpha_deleglise_rivat
+53/70 Test #55: S2_trivial_alpha .................   Passed    0.04 sec
+      Start 57: pi_deleglise_rivat
+54/70 Test #53: S2_hard_alpha ....................   Passed    0.08 sec
+      Start 58: AC
+55/70 Test #58: AC ...............................   Passed    0.08 sec
+      Start 59: B
+56/70 Test #50: S2_easy ..........................   Passed    0.26 sec
+      Start 60: D
+57/70 Test #59: B ................................   Passed    0.07 sec
+      Start 61: DHyperbola
+58/70 Test #56: alpha_deleglise_rivat ............   Passed    0.26 sec
+      Start 62: Phi0
+59/70 Test #60: D ................................   Passed    0.19 sec
+      Start 63: SegmentedPiTable
+60/70 Test #62: Phi0 .............................   Passed    0.09 sec
+      Start 64: SemiprimeEventSorter
+61/70 Test #63: SegmentedPiTable .................   Passed    0.03 sec
+      Start 65: Sigma
+62/70 Test #64: SemiprimeEventSorter .............   Passed    0.01 sec
+      Start 66: alpha_gourdon
+63/70 Test #65: Sigma ............................   Passed    0.02 sec
+      Start 67: pi_gourdon
+64/70 Test #61: DHyperbola .......................   Passed    0.29 sec
+      Start 68: api
+65/70 Test #68: api ..............................   Passed    0.03 sec
+      Start 69: api_c
+66/70 Test #57: pi_deleglise_rivat ...............   Passed    0.49 sec
+      Start 70: nth_prime
+67/70 Test #66: alpha_gourdon ....................   Passed    0.15 sec
+68/70 Test #69: api_c ............................   Passed    0.04 sec
+69/70 Test #70: nth_prime ........................   Passed    0.14 sec
+70/70 Test #67: pi_gourdon .......................   Passed    0.43 sec
+
+100% tests passed, 0 tests failed out of 70
+
+Total Test time (real) =   2.12 sec

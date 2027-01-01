@@ -1,0 +1,168 @@
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -123,15 +123,16 @@
+                      int64_t low,
+                      int64_t phi_b,
+                      std::size_t m_count,
+-                     const Array<Index, 128>& m_indexes,
+-                     Array<int64_t, 128>& xpm_low,
++                     int64_t base,
++                     const Array<Index, 256>& m_indexes,
++                     Array<int64_t, 256>& xpm_low,
+                      const FactorTable& factor,
+                      Sieve& sieve)
+ {
+   // Batch calculate (xp/m - low) to improve CPU pipelining
+   for (std::size_t i = 0; i < m_count; i++)
+   {
+-    int64_t m = factor.to_number(m_indexes[i]);
++    int64_t m = factor.to_number(base + m_indexes[i]);
+     xpm_low[i] = fast_div64(xp, m) - low;
+   }
+ 
+@@ -144,7 +145,7 @@
+     {
+       int64_t count = sieve.count_block_avx2(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      sum -= factor.mu(base + m_indexes[i]) * phi_xpm;
+     }
+   }
+   else if (state.method == COUNT_PREFIX)
+@@ -153,7 +154,7 @@
+     {
+       int64_t count = sieve.count_prefix_avx2(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      sum -= factor.mu(base + m_indexes[i]) * phi_xpm;
+     }
+   }
+   else if (state.method == COUNT_SCAN)
+@@ -162,7 +163,7 @@
+     {
+       int64_t count = sieve.count_scan_avx2(xpm_low[i], state);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      sum -= factor.mu(base + m_indexes[i]) * phi_xpm;
+     }
+     sieve.countState = state;
+   }
+@@ -172,7 +173,7 @@
+     {
+       int64_t count = sieve.count_counter_avx2(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      sum -= factor.mu(base + m_indexes[i]) * phi_xpm;
+     }
+   }
+ 
+@@ -282,9 +283,8 @@
+   SemiprimeEventSorter sorter;
+   thread.init_time = get_time();
+ 
+-  INDETERMINATE Array<uint32_t, 128> m_indexes32;
+-  INDETERMINATE Array< int64_t, 128> m_indexes64;
+-  INDETERMINATE Array< int64_t, 128> xpm_low;
++  INDETERMINATE Array<uint16_t, 256> m_indexes;
++  INDETERMINATE Array<int64_t, 256> xpm_low;
+   const auto* factor_table = factor.data();
+ 
+   // Segmented sieve of Eratosthenes
+@@ -334,88 +334,24 @@
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+-      std::size_t m_count = 0;
+-
+-      // AVX2 32-bit
+-      if (max_m <= UINT32_MAX ||
+-          sizeof(T) <= sizeof(uint64_t))
++      while (m > min_m)
+       {
+-        ASSERT(encoded_prime < UINT32_MAX);
+-        constexpr std::size_t max_m_count = m_indexes32.size() - 8;
+-        __m256i m_base = _mm256_set1_epi32(uint32_t(m));
+-        __m256i lane_step = _mm256_set1_epi32(8);
+-
+-        // Filter out square free m values using AVX2
+-        // that satisfy: factor_table[m] > encoded_prime
+-        for (; m >= min_m + 8; m -= 8)
++        int64_t base = max(min_m, m - 256) + 1;
++        std::size_t m_count = 0;
++        for (; m >= base + 7; m -= 8)
+         {
+           uint32_t mask = mask8_avx2(&factor_table[m - 7], uint32_t(encoded_prime));
+           __m128i offsets = _mm_loadl_epi64((const __m128i*) avx2_compact_offsets.values[mask]);
+-          __m256i indexes = _mm256_sub_epi32(m_base, _mm256_cvtepu8_epi32(offsets));
+-          _mm256_storeu_si256((__m256i*) &m_indexes32[m_count], indexes);
++          __m128i indexes = _mm_sub_epi16(_mm_set1_epi16(int(m - base)), _mm_cvtepu8_epi16(offsets));
++          _mm_storeu_si128((__m128i*) &m_indexes[m_count], indexes);
+           m_count += _mm_popcnt_u32(mask);
+-          m_base = _mm256_sub_epi32(m_base, lane_step);
+-
+-          if (m_count > max_m_count)
+-          {
+-            // Process the next few special leaves that are
+-            // composed of a prime and a square free number:
+-            // low <= x / (primes[b] * m) < high
+-            sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+-            m_count = 0;
+-          }
+         }
+-
+-        // Filter out the last few square free m
+-        for (; m > min_m; m--)
++        for (; m >= base; m--)
+         {
+-          m_indexes32[m_count] = uint32_t(m);
++          m_indexes[m_count] = uint16_t(m - base);
+           m_count += (factor_table[m] > encoded_prime);
+         }
+-
+-        // Process the last few m values
+-        sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+-      }
+-      else // AVX2 64-bit
+-      {
+-        ASSERT(encoded_prime < UINT32_MAX);
+-        constexpr std::size_t max_m_count = m_indexes64.size() - 8;
+-        __m256i m_base = _mm256_set1_epi64x(m);
+-        __m256i lane_step = _mm256_set1_epi64x(8);
+-
+-        // Filter out square free m values using AVX2
+-        // that satisfy: factor_table[m] > encoded_prime
+-        for (; m >= min_m + 8; m -= 8)
+-        {
+-          uint32_t mask = mask8_avx2(&factor_table[m - 7], uint32_t(encoded_prime));
+-          __m128i offsets = _mm_loadl_epi64((const __m128i*) avx2_compact_offsets.values[mask]);
+-          __m256i indexes = _mm256_sub_epi64(m_base, _mm256_cvtepu8_epi64(offsets));
+-          _mm256_storeu_si256((__m256i*) &m_indexes64[m_count], indexes);
+-          offsets = _mm_srli_si128(offsets, 4);
+-          indexes = _mm256_sub_epi64(m_base, _mm256_cvtepu8_epi64(offsets));
+-          _mm256_storeu_si256((__m256i*) &m_indexes64[m_count + 4], indexes);
+-          m_count += _mm_popcnt_u32(mask);
+-          m_base = _mm256_sub_epi64(m_base, lane_step);
+-
+-          if (m_count > max_m_count)
+-          {
+-            // Process the next few special leaves that are
+-            // composed of a prime and a square free number:
+-            // low <= x / (primes[b] * m) < high
+-            sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+-            m_count = 0;
+-          }
+-        }
+-
+-        // Filter out the last few square free m
+-        for (; m > min_m; m--)
+-        {
+-          m_indexes64[m_count] = m;
+-          m_count += (factor_table[m] > encoded_prime);
+-        }
+-
+-        // Process the last few m values
+-        sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        sum += D_pm_avx2(xp, low, phi[b], m_count, base, m_indexes, xpm_low, factor, sieve);
+       }
+ 
+       phi[b] += sieve.get_total_count();

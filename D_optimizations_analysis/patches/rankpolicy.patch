@@ -1,0 +1,126 @@
+--- a/src/sieve/Sieve.hpp
++++ b/src/sieve/Sieve.hpp
+@@ -128,6 +128,23 @@
+   void init_count_method(int64_t leaves, int64_t max_stop);
+   static uint64_t align_segment_size(uint64_t size);
+ 
++  void init_leaf_method(int64_t leaves, int64_t max_stop)
++  {
++    if (counter_.log2_dist != 6 || leaves <= 8)
++    {
++      init_count_method(leaves, max_stop);
++      return;
++    }
++
++    uint32_t sum = 0;
++    for (uint64_t i = 0; i <= uint64_t(max_stop) / 1920; i++)
++    {
++      counter_.prefix[i] = sum;
++      sum += counter_[i];
++    }
++    countState.method = COUNT_BLOCK;
++  }
++
+   uint64_t get_total_count() const
+   {
+     return total_count_;
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -315,7 +315,7 @@
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -422,7 +422,7 @@
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       sum += D_pq_arm_neon(xp, low, phi[b], l, min_m, primes, sieve);
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -329,7 +329,7 @@
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -461,7 +461,7 @@
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       sum += D_pq_arm_sve(xp, low, phi[b], l, min_m, primes, sieve);
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -330,7 +330,7 @@
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -441,7 +441,7 @@
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -372,7 +372,7 @@
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -484,7 +484,7 @@
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       sum += D_pq_avx512(xp, low, phi[b], l, min_m, primes, sieve);
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -259,7 +259,7 @@
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -365,7 +365,7 @@
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
++      sieve.init_leaf_method(leaves, max_stop);
+ 
+       sum += D_pq_default(xp, low, phi[b], l, min_m, primes, sieve);
+       phi[b] += sieve.get_total_count();

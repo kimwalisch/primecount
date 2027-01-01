@@ -1,0 +1,77 @@
+--- a/src/sieve/Sieve.cpp
++++ b/src/sieve/Sieve.cpp
+@@ -41,6 +41,7 @@
+ #include <int128_t.hpp>
+ #include <macros.hpp>
+ #include <min.hpp>
++#include <popcnt.hpp>
+ 
+ #include <stdint.h>
+ #include <algorithm>
+@@ -234,6 +235,44 @@
+   #endif
+ 
+   return COUNT_RANGE_DEFAULT(start, stop);
++}
++
++
++#if defined(ENABLE_MULTIARCH_x86_POPCNT)
++  PRIMECOUNT_TARGET_ENTRY("popcnt")
++#endif
++static uint64_t recount_words(const uint64_t* sieve,
++                              uint64_t size,
++                              uint64_t words,
++                              uint32_t* counter)
++{
++  uint64_t total = 0;
++  uint64_t i = 0;
++  uint64_t c = 0;
++  for (; i + words <= size; i += words)
++  {
++    uint32_t count = 0;
++    for (uint64_t j = 0; j < words; j += 8)
++    {
++      const auto* p = sieve + i + j;
++      count += __builtin_popcountll(p[0]) + __builtin_popcountll(p[1]) +
++               __builtin_popcountll(p[2]) + __builtin_popcountll(p[3]) +
++               __builtin_popcountll(p[4]) + __builtin_popcountll(p[5]) +
++               __builtin_popcountll(p[6]) + __builtin_popcountll(p[7]);
++    }
++    counter[c++] = count;
++    total += count;
++  }
++
++  if (i < size)
++  {
++    uint32_t count = 0;
++    for (; i < size; i++)
++      count += __builtin_popcountll(sieve[i]);
++    counter[c] = count;
++    total += count;
++  }
++  return total;
+ }
+ 
+ void Sieve::init_counter(uint64_t low, uint64_t high)
+@@ -705,6 +744,21 @@
+   reset_counter();
+   uint64_t counter_log2_dist = counter_.log2_dist;
+ 
++  if (prime < 400)
++  {
++    cross_off_kernel<PRE_SIEVE>(prime, i);
++#if defined(ENABLE_MULTIARCH_x86_POPCNT)
++  if (cpu_supports_popcnt)
++#endif
++    {
++      total_count_ = recount_words(sieve_.data(), sieve_.size(),
++                                 counter_.dist / 240, counter_.counter.data());
++      return;
++    }
++    init_counter(0, segment_size());
++    return;
++  }
++
+   // A small sieving prime hits the same counter array element
+   // many times in a row. Decrementing counter[c] on each hit
+   // is a read-modify-write to the same address, so on

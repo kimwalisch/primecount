@@ -1,0 +1,380 @@
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -311,11 +311,11 @@
+                            mertens_y[b], primes, pi, factor_table,
+                            sieve, events, sorter, max_m);
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++      int64_t first_m = min_m + 1;
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      bool init = true;
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -346,6 +346,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -359,7 +365,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        }
+       }
+       else // Scalar 64-bit
+       {
+@@ -383,6 +397,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -396,7 +416,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_arm_neon(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        }
+       }
+ 
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -325,11 +325,11 @@
+                            mertens_y[b], primes, pi, factor_table,
+                            sieve, events, sorter, max_m);
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++      int64_t first_m = min_m + 1;
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      bool init = true;
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -362,6 +362,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -385,7 +391,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        }
+       }
+       else // ARM SVE 64-bit
+       {
+@@ -412,6 +426,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -435,7 +455,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_arm_sve(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        }
+       }
+ 
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -326,11 +326,11 @@
+                            mertens_y[b], primes, pi, factor_table,
+                            sieve, events, sorter, max_m);
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++      int64_t first_m = min_m + 1;
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      bool init = true;
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -361,6 +361,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -374,7 +380,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        }
+       }
+       else // AVX2 64-bit
+       {
+@@ -402,6 +416,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -415,7 +435,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        }
+       }
+ 
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -368,11 +368,11 @@
+                            mertens_y[b], primes, pi, factor_table,
+                            sieve, events, sorter, max_m);
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++      int64_t first_m = min_m + 1;
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      bool init = true;
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -400,6 +400,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_avx512(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -418,7 +424,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_avx512(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_avx512(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        }
+       }
+       else // AVX512: 8-lane 64-bit
+       {
+@@ -440,6 +454,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_avx512(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -458,7 +478,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_avx512(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_avx512(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        }
+       }
+ 
+       phi[b] += sieve.get_total_count();
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -255,11 +255,11 @@
+                            mertens_y[b], primes, pi, factor_table,
+                            sieve, events, sorter, max_m);
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++      int64_t first_m = min_m + 1;
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      bool init = true;
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -289,6 +289,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_default(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -302,7 +308,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_default(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_default(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        }
+       }
+       else // 64-bit code path
+       {
+@@ -326,6 +340,12 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (init)
++            {
++              int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++              sieve.init_count_method(leaves, max_stop);
++              init = false;
++            }
+             sum += D_pm_default(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -339,7 +359,15 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_default(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        if (m_count)
++        {
++          if (init)
++          {
++            int64_t max_stop = min(fast_div(xp, first_m), high - 1) - low;
++            sieve.init_count_method(leaves, max_stop);
++          }
++          sum += D_pm_default(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        }
+       }
+ 
+       phi[b] += sieve.get_total_count();

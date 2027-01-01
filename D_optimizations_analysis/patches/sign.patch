@@ -1,0 +1,210 @@
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -135,7 +135,8 @@
+     {
+       int64_t count = sieve.count_block(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_PREFIX)
+@@ -144,7 +145,8 @@
+     {
+       int64_t count = sieve.count_prefix(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_SCAN)
+@@ -153,7 +155,8 @@
+     {
+       int64_t count = sieve.count_scan(xpm_low[i], state);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+     sieve.countState = state;
+   }
+@@ -163,7 +166,8 @@
+     {
+       int64_t count = sieve.count_counter(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+ 
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -147,7 +147,8 @@
+     {
+       int64_t count = sieve.count_block_arm_sve(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_PREFIX)
+@@ -156,7 +157,8 @@
+     {
+       int64_t count = sieve.count_prefix_arm_sve(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_SCAN)
+@@ -165,7 +167,8 @@
+     {
+       int64_t count = sieve.count_scan_arm_sve(xpm_low[i], state);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+     sieve.countState = state;
+   }
+@@ -175,7 +178,8 @@
+     {
+       int64_t count = sieve.count_counter_arm_sve(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+ 
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -144,7 +144,8 @@
+     {
+       int64_t count = sieve.count_block_avx2(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_PREFIX)
+@@ -153,7 +154,8 @@
+     {
+       int64_t count = sieve.count_prefix_avx2(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_SCAN)
+@@ -162,7 +164,8 @@
+     {
+       int64_t count = sieve.count_scan_avx2(xpm_low[i], state);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+     sieve.countState = state;
+   }
+@@ -172,7 +175,8 @@
+     {
+       int64_t count = sieve.count_counter_avx2(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+ 
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -185,7 +185,8 @@
+     {
+       int64_t count = sieve.count_block_avx512(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_PREFIX)
+@@ -194,7 +195,8 @@
+     {
+       int64_t count = sieve.count_prefix_avx512(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_SCAN)
+@@ -203,7 +205,8 @@
+     {
+       int64_t count = sieve.count_scan_avx512(xpm_low[i], state);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+     sieve.countState = state;
+   }
+@@ -213,7 +216,8 @@
+     {
+       int64_t count = sieve.count_counter_avx512(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+ 
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -79,7 +79,8 @@
+     {
+       int64_t count = sieve.count_block(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_PREFIX)
+@@ -88,7 +89,8 @@
+     {
+       int64_t count = sieve.count_prefix(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+   else if (state.method == COUNT_SCAN)
+@@ -97,7 +99,8 @@
+     {
+       int64_t count = sieve.count_scan(xpm_low[i], state);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+     sieve.countState = state;
+   }
+@@ -107,7 +110,8 @@
+     {
+       int64_t count = sieve.count_counter(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+-      sum -= factor.mu(m_indexes[i]) * phi_xpm;
++      T minus = (factor.data()[m_indexes[i]] & 1) ^ 1;
++      sum += (T(phi_xpm) ^ -minus) + minus;
+     }
+   }
+ 

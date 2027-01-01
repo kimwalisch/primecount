@@ -1,0 +1,170 @@
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -275,6 +275,9 @@
+   // Segmented sieve of Eratosthenes
+   for (; low < limit; low += segment_size)
+   {
++    if (max_b < min_b)
++      break;
++
+     // current segment [low, high[
+     int64_t high = min(low + segment_size, limit);
+     low1 = max(low, 1);
+@@ -298,7 +301,10 @@
+       int64_t max_m = min(fast_div(xp, divisor), y);
+ 
+       if (prime >= max_m)
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       // A composite m with all prime factors > prime exceeds
+       // prime^2 and all hyperbola terms have positions < y.
+@@ -418,7 +424,10 @@
+       int64_t l = pi[max_m];
+ 
+       if (prime >= primes[l])
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -289,6 +289,9 @@
+   // Segmented sieve of Eratosthenes
+   for (; low < limit; low += segment_size)
+   {
++    if (max_b < min_b)
++      break;
++
+     // current segment [low, high[
+     int64_t high = min(low + segment_size, limit);
+     low1 = max(low, 1);
+@@ -312,7 +315,10 @@
+       int64_t max_m = min(fast_div(xp, divisor), y);
+ 
+       if (prime >= max_m)
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       // A composite m with all prime factors > prime exceeds
+       // prime^2 and all hyperbola terms have positions < y.
+@@ -457,7 +463,10 @@
+       int64_t l = pi[max_m];
+ 
+       if (prime >= primes[l])
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -290,6 +290,9 @@
+   // Segmented sieve of Eratosthenes
+   for (; low < limit; low += segment_size)
+   {
++    if (max_b < min_b)
++      break;
++
+     // current segment [low, high[
+     int64_t high = min(low + segment_size, limit);
+     low1 = max(low, 1);
+@@ -313,7 +316,10 @@
+       int64_t max_m = min(fast_div(xp, divisor), y);
+ 
+       if (prime >= max_m)
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       // A composite m with all prime factors > prime exceeds
+       // prime^2 and all hyperbola terms have positions < y.
+@@ -437,7 +443,10 @@
+       int64_t l = pi[max_m];
+ 
+       if (prime >= primes[l])
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -332,6 +332,9 @@
+   // Segmented sieve of Eratosthenes
+   for (; low < limit; low += segment_size)
+   {
++    if (max_b < min_b)
++      break;
++
+     // current segment [low, high[
+     int64_t high = min(low + segment_size, limit);
+     low1 = max(low, 1);
+@@ -355,7 +358,10 @@
+       int64_t max_m = min(fast_div(xp, divisor), y);
+ 
+       if (prime >= max_m)
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       // A composite m with all prime factors > prime exceeds
+       // prime^2 and all hyperbola terms have positions < y.
+@@ -480,7 +486,10 @@
+       int64_t l = pi[max_m];
+ 
+       if (prime >= primes[l])
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -219,6 +219,9 @@
+   // Segmented sieve of Eratosthenes
+   for (; low < limit; low += segment_size)
+   {
++    if (max_b < min_b)
++      break;
++
+     // current segment [low, high[
+     int64_t high = min(low + segment_size, limit);
+     low1 = max(low, 1);
+@@ -242,7 +245,10 @@
+       int64_t max_m = min(fast_div(xp, divisor), y);
+ 
+       if (prime >= max_m)
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       // A composite m with all prime factors > prime exceeds
+       // prime^2 and all hyperbola terms have positions < y.
+@@ -361,7 +367,10 @@
+       int64_t l = pi[max_m];
+ 
+       if (prime >= primes[l])
++      {
++        max_b = b - 1;
+         goto next_segment;
++      }
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];

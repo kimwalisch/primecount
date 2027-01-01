@@ -1,0 +1,28 @@
+fuse	Compute the quotient and count each p × m leaf in one loop
+initwords	Initialize counters by counting whole sieve words
+simdquarters	Scan four prefix chains with SIMD inside each chain
+seg64	Start at 64 KiB, then let the scheduler grow segments
+bounds	Skip prime ranges with no possible leaf in this segment
+presieve	Combine both pre-sieve patterns through 19 in one pass
+total	Skip inactive ranges and update only the total there
+perhit	Decrement the counter per hit for p ≥ 400
+lazyq	Skip setup and the p × q call for empty ranges
+forwardq	Read q in ascending order for independent counts
+trim	Retire exhausted sieving primes across segments
+qindex	Terminate the q loop by prime index
+totalonly	Keep only the total outside the range that needs counters
+masks	Load block masks from a table in AVX2
+quarters	Scan four scalar prefix chains, then add carries
+exactm	Use the exact hit count when the first buffer is the last
+lazym	Delay p × m setup until the filter emits a hit
+single	Reuse one sieve and phi vector across the single-thread run
+fixed64	Keep 64-byte counter intervals for the 64-bit D kernel
+segfixed	Keep the single-thread sieve at 64 KiB throughout
+window16	Filter windows of 256 candidates with 16-bit offsets
+window32	Filter windows of 256 candidates with 32-bit offsets
+sign	Apply the Möbius sign by XOR and addition
+direct	Sum preceding counters directly for 1–8 leaves
+recount	Clear without counters and recount after each p < 400
+scalarblock	Use masked scalar POPCNT for block rank in AVX2
+u16	Store block counts in 16 bits, keep 32-bit prefixes
+rankpolicy	Force block rank for batches estimated above eight leaves

@@ -1,0 +1,22 @@
+19-44-28 gcc 1 inlinepm 1e15 1 default OK
+19-44-28 clang 1 inlinepm 1e15 1 default OK
+19-44-31 gcc 1 inlinepm 1e16 1 default OK
+19-44-31 clang 1 inlinepm 1e16 1 default OK
+19-44-33 gcc 2 inlinepm 1e15 1 1 OK
+19-44-33 gcc 3 inlinepm-native 1e16 1 default OK
+19-44-33 clang 3 inlinepm-native 1e16 1 default OK
+19-44-34 clang 2 inlinepm 1e15 1 1 OK
+19-44-34 clang 4 plainpm-scalar 1e16 1 default OK
+19-44-34 gcc 4 plainpm-scalar 1e16 1 default OK
+19-44-42 gcc 2 inlinepm 1e16 1 100 OK
+19-44-42 clang 2 inlinepm 1e16 1 100 OK
+19-44-43 gcc 1 inlinepm 1e17 1 default OK
+19-44-43 clang 1 inlinepm 1e17 1 default OK
+19-44-49 gcc 18 inlinepm 1e18 16 default OK
+19-44-49 clang 18 inlinepm 1e18 16 default OK
+19-44-57 gcc 19 inlinepm 1e19 48 default OK
+19-44-57 clang 19 inlinepm 1e19 48 default OK
+19-45-12 gcc 20 inlinepm 1e20 48 default OK
+19-45-12 clang 20 inlinepm 1e20 48 default OK
+19-45-37 gcc 20 1e19 default OK
+19-45-37 clang 20 1e19 default OK

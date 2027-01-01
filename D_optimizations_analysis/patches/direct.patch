@@ -1,0 +1,202 @@
+--- a/src/sieve/Sieve.hpp
++++ b/src/sieve/Sieve.hpp
+@@ -198,6 +198,20 @@
+     return std::min(dist, segment_size / 4.0);
+   }
+ 
++  bool has_block_counters() const
++  {
++    return counter_.log2_dist == 6;
++  }
++
++#if defined(ENABLE_AVX2) || \
++    defined(ENABLE_MULTIARCH_AVX2)
++  template <bool DIRECT>
++  #if defined(ENABLE_MULTIARCH_AVX2)
++    PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
++  #endif
++  uint64_t rank_avx2(uint64_t stop) const;
++#endif
++
+   /// Count 1 bits inside [0, stop] using the counter array
+   uint64_t COUNT_COUNTER_DEFAULT(uint64_t stop);
+ 
+--- a/src/sieve/count_avx2.hpp
++++ b/src/sieve/count_avx2.hpp
+@@ -12,7 +12,7 @@
+ ///        In-depth description of this algorithm:
+ ///        https://github.com/kimwalisch/primecount/blob/master/doc/Hard-Special-Leaves.pdf
+ ///
+-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
++/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
+ ///
+ /// This file is distributed under the BSD License. See the COPYING
+ /// file in the top level directory.
+@@ -145,6 +145,15 @@
+   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+ #endif
+ ALWAYS_INLINE uint64_t Sieve::count_block_avx2(uint64_t stop) const
++{
++  return rank_avx2<false>(stop);
++}
++
++template <bool DIRECT>
++#if defined(ENABLE_MULTIARCH_AVX2)
++  PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
++#endif
++ALWAYS_INLINE uint64_t Sieve::rank_avx2(uint64_t stop) const
+ {
+   ASSERT(stop < segment_size());
+   uint64_t word = stop / 240;
+@@ -175,7 +184,17 @@
+   vcnt = _mm256_sad_epu8(vcnt, _mm256_setzero_si256());
+   __m128i sum = _mm_add_epi64(_mm256_castsi256_si128(vcnt), _mm256_extracti128_si256(vcnt, 1));
+   sum = _mm_add_epi64(sum, _mm_unpackhi_epi64(sum, sum));
+-  uint64_t cnt = counter_.prefix[block];
++  uint64_t cnt = 0;
++  if (DIRECT)
++  {
++    const uint32_t* data = counter_.counter.data();
++    uint32_t before = 0;
++    for (uint64_t i = 0; i < block; i++)
++      before += data[i];
++    cnt = before;
++  }
++  else
++    cnt = counter_.prefix[block];
+   cnt += _mm_cvtsi128_si64(sum);
+   cnt += _mm_popcnt_u64(sieve_[word] & stop_mask);
+ 
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -115,7 +115,7 @@
+ /// Compute the contribution of the next m_count special leaves
+ /// that are composed of a prime and a square free number.
+ ///
+-template <typename T, typename Index, typename FactorTable>
++template <bool DIRECT = false, typename T, typename Index, typename FactorTable>
+ #if defined(ENABLE_MULTIARCH_AVX2)
+   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+ #endif
+@@ -138,11 +138,11 @@
+   T sum = 0;
+   CountState state = sieve.countState;
+ 
+-  if (state.method == COUNT_BLOCK)
++  if (DIRECT || state.method == COUNT_BLOCK)
+   {
+     for (std::size_t i = 0; i < m_count; i++)
+     {
+-      int64_t count = sieve.count_block_avx2(xpm_low[i]);
++      int64_t count = sieve.rank_avx2<DIRECT>(xpm_low[i]);
+       int64_t phi_xpm = phi_b + count;
+       sum -= factor.mu(m_indexes[i]) * phi_xpm;
+     }
+@@ -182,7 +182,7 @@
+ /// Compute the contribution of the special leaves
+ /// that are composed of 2 primes.
+ ///
+-template <typename T, typename Primes>
++template <bool DIRECT = false, typename T, typename Primes>
+ #if defined(ENABLE_MULTIARCH_AVX2)
+   PRIMECOUNT_TARGET_ATTRIBUTE("avx2,popcnt")
+ #endif
+@@ -197,12 +197,12 @@
+   T sum = 0;
+   CountState state = sieve.countState;
+ 
+-  if (state.method == COUNT_BLOCK)
++  if (DIRECT || state.method == COUNT_BLOCK)
+   {
+     for (; primes[l] > min_m; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+-      int64_t count = sieve.count_block_avx2(xpq - low);
++      int64_t count = sieve.rank_avx2<DIRECT>(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+     }
+@@ -330,7 +330,9 @@
+       min_m = FactorTable::to_index(min_m);
+       max_m = FactorTable::to_index(max_m);
+       int64_t leaves = (max_m - min_m) / 2;
+-      sieve.init_count_method(leaves, max_stop);
++      bool pending = max_m - min_m <= 256 && sieve.has_block_counters();
++      if (!pending)
++        sieve.init_count_method(leaves, max_stop);
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
+@@ -361,6 +363,11 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (pending)
++            {
++              sieve.init_count_method(leaves, max_stop);
++              pending = false;
++            }
+             sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -374,7 +381,14 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        if (pending && m_count > 0 && m_count <= 8)
++          sum += D_pm_avx2<true>(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        else
++        {
++          if (pending)
++            sieve.init_count_method(leaves, max_stop);
++          sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
++        }
+       }
+       else // AVX2 64-bit
+       {
+@@ -402,6 +416,11 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            if (pending)
++            {
++              sieve.init_count_method(leaves, max_stop);
++              pending = false;
++            }
+             sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -415,7 +434,14 @@
+         }
+ 
+         // Process the last few m values
+-        sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        if (pending && m_count > 0 && m_count <= 8)
++          sum += D_pm_avx2<true>(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        else
++        {
++          if (pending)
++            sieve.init_count_method(leaves, max_stop);
++          sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
++        }
+       }
+ 
+       phi[b] += sieve.get_total_count();
+@@ -441,9 +467,13 @@
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+       int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
+-
+-      sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
++      if (leaves > 0 && leaves <= 8 && sieve.has_block_counters())
++        sum += D_pq_avx2<true>(xp, low, phi[b], l, min_m, primes, sieve);
++      else
++      {
++        sieve.init_count_method(leaves, max_stop);
++        sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
++      }
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }

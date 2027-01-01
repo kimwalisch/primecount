@@ -1,0 +1,22 @@
+neonpm OK src/gourdon/D.cpp
+initwords OK src/sieve/Sieve.cpp
+seg64 OK src/LoadBalancerS2.cpp
+bounds OK src/gourdon/D.cpp
+presieve OK src/sieve/pre_sieve.cpp
+total OK src/gourdon/D.cpp src/sieve/Sieve.cpp
+perhit OK src/sieve/Sieve.cpp
+lazyq OK src/gourdon/D.cpp
+forwardq OK src/gourdon/D.cpp
+trim OK src/gourdon/D.cpp
+qindex OK src/gourdon/D.cpp
+totalonly OK src/gourdon/D.cpp src/sieve/Sieve.cpp
+quarters OK src/sieve/Sieve.cpp
+exactm OK src/gourdon/D.cpp
+lazym OK src/gourdon/D.cpp
+single OK src/LoadBalancerS2.cpp
+fixed64 OK src/gourdon/D.cpp
+segfixed OK src/LoadBalancerS2.cpp
+sign OK src/gourdon/D.cpp
+recount OK src/sieve/Sieve.cpp
+u16 OK src/gourdon/D.cpp src/sieve/Sieve.cpp
+rankpolicy OK src/gourdon/D.cpp src/sieve/Sieve.cpp

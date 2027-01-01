@@ -1,0 +1,263 @@
+-- The CXX compiler identification is GNU 16.1.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/local/gcc-16.1.0/bin/g++-16 - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Setting CMAKE_VISIBILITY_INLINES_HIDDEN = ON
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Performing Test PRIMECOUNT_MULTIARCH_X86_POPCNT
+-- Performing Test PRIMECOUNT_MULTIARCH_X86_POPCNT - Success
+-- Performing Test PRIMECOUNT_MULTIARCH_AVX2
+-- Performing Test PRIMECOUNT_MULTIARCH_AVX2 - Success
+-- Performing Test PRIMECOUNT_MULTIARCH_AVX512_VPOPCNT
+-- Performing Test PRIMECOUNT_MULTIARCH_AVX512_VPOPCNT - Success
+-- Performing Test PRIMECOUNT_COMPILER_SUPPORTS_CPP11
+-- Performing Test PRIMECOUNT_COMPILER_SUPPORTS_CPP11 - Success
+-- Performing Test PRIMECOUNT_INT128_T
+-- Performing Test PRIMECOUNT_INT128_T - Success
+-- Performing Test PRIMECOUNT_FASTDIVIDER
+-- Performing Test PRIMECOUNT_FASTDIVIDER - Success
+-- Performing Test PRIMECOUNT_ATOMIC64
+-- Performing Test PRIMECOUNT_ATOMIC64 - Success
+-- Performing Test PRIMECOUNT_PIN_LIBRARY
+-- Performing Test PRIMECOUNT_PIN_LIBRARY - Success
+-- Performing Test PRIMESIEVE_MULTIARCH_X86_POPCNT
+-- Performing Test PRIMESIEVE_MULTIARCH_X86_POPCNT - Success
+-- Performing Test PRIMESIEVE_MULTIARCH_AVX2
+-- Performing Test PRIMESIEVE_MULTIARCH_AVX2 - Success
+-- Performing Test PRIMESIEVE_MULTIARCH_AVX512_BW
+-- Performing Test PRIMESIEVE_MULTIARCH_AVX512_BW - Success
+-- Performing Test PRIMESIEVE_MULTIARCH_AVX512_VBMI2
+-- Performing Test PRIMESIEVE_MULTIARCH_AVX512_VBMI2 - Success
+-- Performing Test PRIMESIEVE_ATOMIC64
+-- Performing Test PRIMESIEVE_ATOMIC64 - Success
+-- The C compiler identification is GNU 16.1.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/local/gcc-16.1.0/bin/gcc-16 - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (6.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/pc-rustd-jan1/final-gcc
+[1/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/LookupTables.cpp.o
+[2/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/iterator.cpp.o
+[3/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/IteratorHelper.cpp.o
+[4/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/iterator-c.cpp.o
+[5/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/EratBig.cpp.o
+[6/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/MemoryPool.cpp.o
+[7/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/Erat.cpp.o
+[8/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/EratSmall.cpp.o
+[9/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/util.cpp.o
+[10/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/EratMedium.cpp.o
+[11/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/arch/x86/cpuid.cpp.o
+[12/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/api.cpp.o
+[13/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/popcount.cpp.o
+[14/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/api_c.cpp.o
+[15/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/CountPrintPrimes.cpp.o
+[16/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/RiemannR.cpp.o
+[17/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/SievingPrimes.cpp.o
+[18/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/api.cpp.o
+[19/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/CpuInfo.cpp.o
+[20/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/BitSieve240.cpp.o
+[21/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/api-c.cpp.o
+[22/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/nthPrime.cpp.o
+[23/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/PrimeGenerator.cpp.o
+[24/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/FactorTable.cpp.o
+[25/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/PrimeSieveClass.cpp.o
+[26/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/PhiTiny.cpp.o
+[27/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/PreSieve.cpp.o
+[28/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/RiemannR.cpp.o
+[29/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/P2.cpp.o
+[30/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/P3.cpp.o
+[31/218] Building CXX object lib/primesieve/CMakeFiles/libprimesieve-static.dir/src/ParallelSieve.cpp.o
+[32/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/S1.cpp.o
+[33/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/LoadBalancerP2.cpp.o
+[34/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/PiTable.cpp.o
+[35/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/LogarithmicIntegral.cpp.o
+[36/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/StatusS2.cpp.o
+[37/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/nth_prime/nth_prime.cpp.o
+[38/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/sieve/pre_sieve.cpp.o
+[39/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/pi_legendre.cpp.o
+[40/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/pi_lehmer.cpp.o
+[41/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/generate_primes.cpp.o
+[42/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/pi_meissel.cpp.o
+[43/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/pi_primesieve.cpp.o
+[44/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/threadpool/ThreadPool.cpp.o
+[45/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/LoadBalancerS2.cpp.o
+[46/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/phi.cpp.o
+[47/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/nth_prime/helfgott_prime_sieve.cpp.o
+[48/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/phi_vector.cpp.o
+[49/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/lmo/pi_lmo1.cpp.o
+[50/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/print.cpp.o
+[51/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/lmo/pi_lmo2.cpp.o
+[52/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/lmo/pi_lmo3.cpp.o
+[53/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/lmo/pi_lmo4.cpp.o
+[54/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/util.cpp.o
+[55/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/deleglise-rivat/S2_trivial.cpp.o
+[56/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/deleglise-rivat/pi_deleglise_rivat.cpp.o
+[57/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/pi_gourdon.cpp.o
+[58/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/arch/x86/cpuid.cpp.o
+[59/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/Phi0.cpp.o
+[60/218] Linking CXX static library lib/primesieve/libprimesieve.a
+[61/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/B.cpp.o
+[62/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/deleglise-rivat/S2_easy.cpp.o
+[63/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/sieve/Sieve.cpp.o
+[64/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/SegmentedPiTable.cpp.o
+[65/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/LoadBalancerAC.cpp.o
+[66/218] Building CXX object CMakeFiles/primecount.dir/src/app/help.cpp.o
+[67/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/lmo/pi_lmo5.cpp.o
+[68/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/lmo/pi_lmo_parallel.cpp.o
+[69/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/Sigma.cpp.o
+[70/218] Building CXX object test/CMakeFiles/FastDivider.dir/FastDivider.cpp.o
+[71/218] Building CXX object CMakeFiles/primecount.dir/src/app/main.cpp.o
+[72/218] Building CXX object test/CMakeFiles/Li.dir/Li.cpp.o
+[73/218] Building CXX object CMakeFiles/primecount.dir/src/app/test.cpp.o
+[74/218] Building CXX object test/CMakeFiles/P2.dir/P2.cpp.o
+[75/218] Building CXX object test/CMakeFiles/RiemannR_psi.dir/RiemannR_psi.cpp.o
+[76/218] Building CXX object test/CMakeFiles/P3.dir/P3.cpp.o
+[77/218] Building CXX object test/CMakeFiles/RiemannR.dir/RiemannR.cpp.o
+[78/218] Building CXX object test/CMakeFiles/PiTable.dir/PiTable.cpp.o
+[79/218] Building CXX object test/CMakeFiles/cpuid.dir/cpuid.cpp.o
+[80/218] Building CXX object test/CMakeFiles/StatusS2.dir/StatusS2.cpp.o
+[81/218] Building CXX object test/CMakeFiles/helfgott_prime_sieve.dir/helfgott_prime_sieve.cpp.o
+[82/218] Building CXX object test/CMakeFiles/ilog2.dir/ilog2.cpp.o
+[83/218] Building CXX object test/CMakeFiles/fast_div.dir/fast_div.cpp.o
+[84/218] Building CXX object test/CMakeFiles/get_primes.dir/get_primes.cpp.o
+[85/218] Building CXX object test/CMakeFiles/int128.dir/int128.cpp.o
+[86/218] Building CXX object test/CMakeFiles/generate_lpf.dir/generate_lpf.cpp.o
+[87/218] Building CXX object CMakeFiles/primecount.dir/src/app/CmdOptions.cpp.o
+[88/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/deleglise-rivat/S2_hard.cpp.o
+[89/218] Building CXX object test/CMakeFiles/ipow.dir/ipow.cpp.o
+[90/218] Building CXX object test/CMakeFiles/min.dir/min.cpp.o
+[91/218] Building CXX object test/CMakeFiles/isqrt_constexpr.dir/isqrt_constexpr.cpp.o
+[92/218] Building CXX object test/CMakeFiles/moebius.dir/moebius.cpp.o
+[93/218] Building CXX object test/CMakeFiles/iroot.dir/iroot.cpp.o
+[94/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/AC.cpp.o
+[95/218] Building CXX object test/CMakeFiles/next_power_of_2.dir/next_power_of_2.cpp.o
+[96/218] Building CXX object test/CMakeFiles/phi_tiny.dir/phi_tiny.cpp.o
+[97/218] Building CXX object test/CMakeFiles/nth_prime_tiny.dir/nth_prime_tiny.cpp.o
+[98/218] Building CXX object test/CMakeFiles/ThreadPool.dir/ThreadPool.cpp.o
+[99/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/DHyperbola.cpp.o
+[100/218] Building CXX object test/CMakeFiles/phi.dir/phi.cpp.o
+[101/218] Building CXX object test/CMakeFiles/isqrt.dir/isqrt.cpp.o
+[102/218] Building CXX object test/CMakeFiles/pi_cache.dir/pi_cache.cpp.o
+[103/218] Building CXX object test/CMakeFiles/pi_primesieve.dir/pi_primesieve.cpp.o
+[104/218] Building CXX object test/CMakeFiles/phi_vector.dir/phi_vector.cpp.o
+[105/218] Building CXX object test/CMakeFiles/pi_legendre.dir/pi_legendre.cpp.o
+[106/218] Building CXX object test/CMakeFiles/pi_lehmer.dir/pi_lehmer.cpp.o
+[107/218] Building CXX object test/CMakeFiles/pi_meissel.dir/pi_meissel.cpp.o
+[108/218] Building CXX object test/lmo/CMakeFiles/S1_alpha.dir/S1_alpha.cpp.o
+[109/218] Building CXX object test/lmo/CMakeFiles/S1.dir/S1.cpp.o
+[110/218] Building CXX object test/lmo/CMakeFiles/BinaryIndexedTree.dir/BinaryIndexedTree.cpp.o
+[111/218] Building CXX object test/lmo/CMakeFiles/alpha_lmo.dir/alpha_lmo.cpp.o
+[112/218] Building CXX object test/lmo/CMakeFiles/pi_lmo1.dir/pi_lmo1.cpp.o
+[113/218] Building CXX object test/lmo/CMakeFiles/pi_lmo2.dir/pi_lmo2.cpp.o
+[114/218] Building CXX object test/CMakeFiles/vector.dir/vector.cpp.o
+[115/218] Building CXX object test/lmo/CMakeFiles/pi_lmo3.dir/pi_lmo3.cpp.o
+[116/218] Building CXX object test/CMakeFiles/sieve1.dir/sieve1.cpp.o
+[117/218] Building CXX object test/lmo/CMakeFiles/FactorTable.dir/FactorTable.cpp.o
+[118/218] Building CXX object test/lmo/CMakeFiles/pi_lmo4.dir/pi_lmo4.cpp.o
+[119/218] Building CXX object test/CMakeFiles/sieve2.dir/sieve2.cpp.o
+[120/218] Building CXX object test/deleglise-rivat/CMakeFiles/S2_easy_alpha.dir/S2_easy_alpha.cpp.o
+[121/218] Building CXX object test/deleglise-rivat/CMakeFiles/S2_hard_alpha.dir/S2_hard_alpha.cpp.o
+[122/218] Building CXX object test/CMakeFiles/sieve3.dir/sieve3.cpp.o
+[123/218] Building CXX object test/lmo/CMakeFiles/pi_lmo5.dir/pi_lmo5.cpp.o
+[124/218] Building CXX object test/lmo/CMakeFiles/pi_lmo_parallel.dir/pi_lmo_parallel.cpp.o
+[125/218] Building CXX object test/deleglise-rivat/CMakeFiles/S2_trivial_alpha.dir/S2_trivial_alpha.cpp.o
+[126/218] Building CXX object test/deleglise-rivat/CMakeFiles/S2.dir/S2.cpp.o
+[127/218] Building CXX object test/gourdon/CMakeFiles/B.dir/B.cpp.o
+[128/218] Building CXX object test/deleglise-rivat/CMakeFiles/S2_hard.dir/S2_hard.cpp.o
+[129/218] Building CXX object test/deleglise-rivat/CMakeFiles/S2_easy.dir/S2_easy.cpp.o
+[130/218] Building CXX object test/deleglise-rivat/CMakeFiles/S2_trivial.dir/S2_trivial.cpp.o
+[131/218] Building CXX object test/gourdon/CMakeFiles/AC.dir/AC.cpp.o
+[132/218] Building C object test/api/CMakeFiles/api_c.dir/api_c.c.o
+[133/218] Building CXX object test/deleglise-rivat/CMakeFiles/alpha_deleglise_rivat.dir/alpha_deleglise_rivat.cpp.o
+[134/218] Building CXX object test/gourdon/CMakeFiles/Phi0.dir/Phi0.cpp.o
+[135/218] Building CXX object test/deleglise-rivat/CMakeFiles/pi_deleglise_rivat.dir/pi_deleglise_rivat.cpp.o
+[136/218] Building CXX object test/gourdon/CMakeFiles/Sigma.dir/Sigma.cpp.o
+[137/218] Building CXX object test/gourdon/CMakeFiles/D.dir/D.cpp.o
+[138/218] Building CXX object test/gourdon/CMakeFiles/SegmentedPiTable.dir/SegmentedPiTable.cpp.o
+[139/218] Building CXX object test/api/CMakeFiles/api.dir/api.cpp.o
+[140/218] Building CXX object test/CMakeFiles/calculator.dir/calculator.cpp.o
+[141/218] Building CXX object test/gourdon/CMakeFiles/alpha_gourdon.dir/alpha_gourdon.cpp.o
+[142/218] Building CXX object test/gourdon/CMakeFiles/pi_gourdon.dir/pi_gourdon.cpp.o
+[143/218] Building CXX object CMakeFiles/libprimecount-static.dir/src/gourdon/D.cpp.o
+[144/218] Building CXX object test/api/CMakeFiles/nth_prime.dir/nth_prime.cpp.o
+[145/218] Building CXX object test/gourdon/CMakeFiles/SemiprimeEventSorter.dir/SemiprimeEventSorter.cpp.o
+[146/218] Linking CXX static library libprimecount.a
+[147/218] Linking CXX executable test/FastDivider
+[148/218] Linking CXX executable test/StatusS2
+[149/218] Linking CXX executable test/Li
+[150/218] Linking CXX executable test/RiemannR_psi
+[151/218] Linking CXX executable test/ThreadPool
+[152/218] Linking CXX executable test/RiemannR
+[153/218] Linking CXX executable test/fast_div
+[154/218] Linking CXX executable test/cpuid
+[155/218] Linking CXX executable test/PiTable
+[156/218] Linking CXX executable test/calculator
+[157/218] Linking CXX executable test/P3
+[158/218] Linking CXX executable test/P2
+[159/218] Linking CXX executable primecount
+[160/218] Linking CXX executable test/generate_lpf
+[161/218] Linking CXX executable test/ilog2
+[162/218] Linking CXX executable test/int128
+[163/218] Linking CXX executable test/ipow
+[164/218] Linking CXX executable test/isqrt_constexpr
+[165/218] Linking CXX executable test/isqrt
+[166/218] Linking CXX executable test/iroot
+[167/218] Linking CXX executable test/min
+[168/218] Linking CXX executable test/next_power_of_2
+[169/218] Linking CXX executable test/moebius
+[170/218] Linking CXX executable test/get_primes
+[171/218] Linking CXX executable test/helfgott_prime_sieve
+[172/218] Linking CXX executable test/nth_prime_tiny
+[173/218] Linking CXX executable test/phi_tiny
+[174/218] Linking CXX executable test/pi_primesieve
+[175/218] Linking CXX executable test/vector
+[176/218] Linking CXX executable test/phi
+[177/218] Linking CXX executable test/pi_cache
+[178/218] Linking CXX executable test/phi_vector
+[179/218] Linking CXX executable test/pi_legendre
+[180/218] Linking CXX executable test/sieve1
+[181/218] Linking CXX executable test/sieve2
+[182/218] Linking CXX executable test/sieve3
+[183/218] Linking CXX executable test/pi_lehmer
+[184/218] Linking CXX executable test/pi_meissel
+[185/218] Linking CXX executable test/lmo/BinaryIndexedTree
+[186/218] Linking CXX executable test/lmo/FactorTable
+[187/218] Linking CXX executable test/lmo/S1
+[188/218] Linking CXX executable test/lmo/S1_alpha
+[189/218] Linking CXX executable test/deleglise-rivat/S2_easy
+[190/218] Linking CXX executable test/lmo/alpha_lmo
+[191/218] Linking CXX executable test/lmo/pi_lmo1
+[192/218] Linking CXX executable test/lmo/pi_lmo2
+[193/218] Linking CXX executable test/lmo/pi_lmo3
+[194/218] Linking CXX executable test/lmo/pi_lmo5
+[195/218] Linking CXX executable test/deleglise-rivat/S2
+[196/218] Linking CXX executable test/lmo/pi_lmo4
+[197/218] Linking CXX executable test/lmo/pi_lmo_parallel
+[198/218] Linking CXX executable test/deleglise-rivat/S2_easy_alpha
+[199/218] Linking CXX executable test/deleglise-rivat/S2_hard
+[200/218] Linking CXX executable test/deleglise-rivat/S2_hard_alpha
+[201/218] Linking CXX executable test/deleglise-rivat/S2_trivial
+[202/218] Linking CXX executable test/gourdon/SemiprimeEventSorter
+[203/218] Linking CXX executable test/deleglise-rivat/alpha_deleglise_rivat
+[204/218] Linking CXX executable test/deleglise-rivat/S2_trivial_alpha
+[205/218] Linking CXX executable test/gourdon/D
+[206/218] Linking CXX executable test/deleglise-rivat/pi_deleglise_rivat
+[207/218] Linking CXX executable test/gourdon/B
+[208/218] Linking CXX executable test/gourdon/AC
+[209/218] Linking CXX executable test/gourdon/SegmentedPiTable
+[210/218] Linking CXX executable test/gourdon/Phi0
+[211/218] Linking CXX executable test/gourdon/Sigma
+[212/218] Linking CXX executable test/gourdon/alpha_gourdon
+[213/218] Linking CXX executable test/gourdon/pi_gourdon
+[214/218] Linking CXX executable test/api/api
+[215/218] Linking CXX executable test/api/nth_prime
+[216/218] Linking CXX executable test/api/api_c
+[217/218] Building CXX object test/gourdon/CMakeFiles/DHyperbola.dir/DHyperbola.cpp.o
+[218/218] Linking CXX executable test/gourdon/DHyperbola

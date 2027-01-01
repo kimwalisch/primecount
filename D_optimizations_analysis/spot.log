@@ -1,0 +1,6 @@
+19-46-53 gcc 1 1e16 default OK
+19-46-53 clang 1 1e16 default OK
+19-46-59 gcc 3 1e15 1 OK
+19-46-59 gcc 2 1e15 1 OK
+19-47-00 clang 3 1e15 1 OK
+19-47-00 clang 2 1e15 1 OK

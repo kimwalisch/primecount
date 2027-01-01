@@ -1,0 +1,10 @@
+trim-gcc OK
+rankpolicy-gcc OK
+segfixed-gcc OK
+trim-clang OK
+rankpolicy-clang OK
+segfixed-clang OK
+perhit-gcc OK
+forwardq-gcc OK
+perhit-clang OK
+forwardq-clang OK

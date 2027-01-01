@@ -1,0 +1,110 @@
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -420,11 +420,14 @@
+       if (prime >= primes[l])
+         goto next_segment;
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
+-
+-      sum += D_pq_arm_neon(xp, low, phi[b], l, min_m, primes, sieve);
++      if (primes[l] > min_m)
++      {
++        int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++        int64_t leaves = l - pi[min_m];
++        sieve.init_count_method(leaves, max_stop);
++
++        sum += D_pq_arm_neon(xp, low, phi[b], l, min_m, primes, sieve);
++      }
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -459,11 +459,14 @@
+       if (prime >= primes[l])
+         goto next_segment;
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
+-
+-      sum += D_pq_arm_sve(xp, low, phi[b], l, min_m, primes, sieve);
++      if (primes[l] > min_m)
++      {
++        int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++        int64_t leaves = l - pi[min_m];
++        sieve.init_count_method(leaves, max_stop);
++
++        sum += D_pq_arm_sve(xp, low, phi[b], l, min_m, primes, sieve);
++      }
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -439,11 +439,14 @@
+       if (prime >= primes[l])
+         goto next_segment;
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
+-
+-      sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
++      if (primes[l] > min_m)
++      {
++        int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++        int64_t leaves = l - pi[min_m];
++        sieve.init_count_method(leaves, max_stop);
++
++        sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
++      }
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -482,11 +482,14 @@
+       if (prime >= primes[l])
+         goto next_segment;
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
+-
+-      sum += D_pq_avx512(xp, low, phi[b], l, min_m, primes, sieve);
++      if (primes[l] > min_m)
++      {
++        int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++        int64_t leaves = l - pi[min_m];
++        sieve.init_count_method(leaves, max_stop);
++
++        sum += D_pq_avx512(xp, low, phi[b], l, min_m, primes, sieve);
++      }
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -363,11 +363,14 @@
+       if (prime >= primes[l])
+         goto next_segment;
+ 
+-      int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
+-      sieve.init_count_method(leaves, max_stop);
+-
+-      sum += D_pq_default(xp, low, phi[b], l, min_m, primes, sieve);
++      if (primes[l] > min_m)
++      {
++        int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
++        int64_t leaves = l - pi[min_m];
++        sieve.init_count_method(leaves, max_stop);
++
++        sum += D_pq_default(xp, low, phi[b], l, min_m, primes, sieve);
++      }
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }

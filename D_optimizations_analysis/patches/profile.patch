@@ -1,0 +1,135 @@
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -48,6 +48,7 @@
+ #include <Vector.hpp>
+ 
+ #include <stdint.h>
++#include <cstdio>
+ #include <immintrin.h>
+ 
+ namespace {
+@@ -287,6 +288,7 @@
+   INDETERMINATE Array< int64_t, 128> xpm_low;
+   const auto* factor_table = factor.data();
+ 
++  unsigned long long v[26] = {};
+   // Segmented sieve of Eratosthenes
+   for (; low < limit; low += segment_size)
+   {
+@@ -299,6 +301,28 @@
+     sieve.pre_sieve(primes, min_b - 1, low, high);
+     sieve.init_counter(low, high);
+     int64_t b = min_b;
++    int64_t first = pi[min(xy / high, x14)] + 1;
++    int64_t top = min(max_b, pi[min(isqrt(high - 1), x14)]);
++    int64_t bytes = (high - low + 239) / 240 * 8;
++    v[0]++;
++    v[1] += bytes;
++    if (sieve.wide())
++      v[2] += bytes;
++
++    auto observe = [&](int64_t p, int64_t i)
++    {
++      v[3]++;
++      if (p < 400)
++      {
++        v[4]++;
++        v[5] += bytes;
++      }
++      if (i + 1 < first || i >= top)
++      {
++        v[6]++;
++        v[7] += bytes;
++      }
++    };
+ 
+     // For k + 1 <= b <= pi_sqrty
+     // Find all special leaves in the current segment that are
+@@ -334,6 +358,7 @@
+ 
+       int64_t encoded_prime = FactorTable::encode(b);
+       int64_t m = max_m;
++      uint64_t valid = 0;
+       std::size_t m_count = 0;
+ 
+       // AVX2 32-bit
+@@ -361,6 +386,7 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            valid += m_count;
+             sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -374,6 +400,7 @@
+         }
+ 
+         // Process the last few m values
++        valid += m_count;
+         sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes32, xpm_low, factor, sieve);
+       }
+       else // AVX2 64-bit
+@@ -402,6 +429,7 @@
+             // Process the next few special leaves that are
+             // composed of a prime and a square free number:
+             // low <= x / (primes[b] * m) < high
++            valid += m_count;
+             sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+             m_count = 0;
+           }
+@@ -415,10 +443,18 @@
+         }
+ 
+         // Process the last few m values
++        valid += m_count;
+         sum += D_pm_avx2(xp, low, phi[b], m_count, m_indexes64, xpm_low, factor, sieve);
+       }
+ 
++      v[8]++;
++      v[9] += (valid == 0);
++      v[10] += (valid == 0 && sieve.countState.method <= COUNT_PREFIX);
++      v[11] += (valid > 0 && valid <= 8 && max_m - min_m <= 256 && !sieve.wide());
++      v[12] += valid;
++      v[13 + int(sieve.countState.method)] += valid;
+       phi[b] += sieve.get_total_count();
++      observe(prime, b);
+       sieve.cross_off(prime, b);
+     }
+ 
+@@ -443,14 +479,25 @@
+       int64_t leaves = l - pi[min_m];
+       sieve.init_count_method(leaves, max_stop);
+ 
++      v[17]++;
++      v[18] += (leaves <= 0);
++      v[19] += (leaves > 0 && leaves <= 8 && !sieve.wide());
++      if (leaves > 0)
++      {
++        v[20] += leaves;
++        v[21 + int(sieve.countState.method)] += leaves;
++      }
+       sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
+       phi[b] += sieve.get_total_count();
++      observe(prime, b);
+       sieve.cross_off(prime, b);
+     }
+ 
+     next_segment:;
+   }
+ 
++  for (int i = 0; i < 25; i++)
++    std::fprintf(stderr, "%llu%c", v[i], (i == 24 ? '\n' : ','));
+   return sum;
+ }
+ 
+--- a/src/sieve/Sieve.hpp
++++ b/src/sieve/Sieve.hpp
+@@ -128,6 +128,8 @@
+   void init_count_method(int64_t leaves, int64_t max_stop);
+   static uint64_t align_segment_size(uint64_t size);
+ 
++  bool wide() const { return counter_.log2_dist != 6; }
++
+   uint64_t get_total_count() const
+   {
+     return total_count_;

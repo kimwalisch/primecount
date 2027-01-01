@@ -1,0 +1,345 @@
+--- a/src/gourdon/D_arm_neon.hpp
++++ b/src/gourdon/D_arm_neon.hpp
+@@ -178,7 +178,7 @@
+                          int64_t low,
+                          int64_t phi_b,
+                          int64_t l,
+-                         int64_t min_m,
++                         int64_t min_l,
+                          const Primes& primes,
+                          Sieve& sieve)
+ {
+@@ -187,9 +187,9 @@
+ 
+   if (state.method == COUNT_BLOCK)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_block(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -197,9 +197,9 @@
+   }
+   else if (state.method == COUNT_PREFIX)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_prefix(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -207,7 +207,7 @@
+   }
+   else if (state.method == COUNT_SCAN)
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_scan(xpq - low, state);
+@@ -217,7 +217,7 @@
+   }
+   else
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_counter(xpq - low);
+@@ -421,10 +421,11 @@
+         goto next_segment;
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
++      int64_t min_l = pi[min_m];
++      int64_t leaves = l - min_l;
+       sieve.init_count_method(leaves, max_stop);
+ 
+-      sum += D_pq_arm_neon(xp, low, phi[b], l, min_m, primes, sieve);
++      sum += D_pq_arm_neon(xp, low, phi[b], l, min_l, primes, sieve);
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_arm_sve.hpp
++++ b/src/gourdon/D_arm_sve.hpp
+@@ -193,7 +193,7 @@
+                         int64_t low,
+                         int64_t phi_b,
+                         int64_t l,
+-                        int64_t min_m,
++                        int64_t min_l,
+                         const Primes& primes,
+                         Sieve& sieve)
+ {
+@@ -202,9 +202,9 @@
+ 
+   if (state.method == COUNT_BLOCK)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_block_arm_sve(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -212,9 +212,9 @@
+   }
+   else if (state.method == COUNT_PREFIX)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_prefix_arm_sve(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -222,7 +222,7 @@
+   }
+   else if (state.method == COUNT_SCAN)
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_scan_arm_sve(xpq - low, state);
+@@ -232,7 +232,7 @@
+   }
+   else
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_counter_arm_sve(xpq - low);
+@@ -460,10 +460,11 @@
+         goto next_segment;
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
++      int64_t min_l = pi[min_m];
++      int64_t leaves = l - min_l;
+       sieve.init_count_method(leaves, max_stop);
+ 
+-      sum += D_pq_arm_sve(xp, low, phi[b], l, min_m, primes, sieve);
++      sum += D_pq_arm_sve(xp, low, phi[b], l, min_l, primes, sieve);
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_avx2.hpp
++++ b/src/gourdon/D_avx2.hpp
+@@ -190,7 +190,7 @@
+                      int64_t low,
+                      int64_t phi_b,
+                      int64_t l,
+-                     int64_t min_m,
++                     int64_t min_l,
+                      const Primes& primes,
+                      Sieve& sieve)
+ {
+@@ -199,9 +199,9 @@
+ 
+   if (state.method == COUNT_BLOCK)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_block_avx2(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -209,9 +209,9 @@
+   }
+   else if (state.method == COUNT_PREFIX)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_prefix_avx2(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -219,7 +219,7 @@
+   }
+   else if (state.method == COUNT_SCAN)
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_scan_avx2(xpq - low, state);
+@@ -229,7 +229,7 @@
+   }
+   else
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_counter_avx2(xpq - low);
+@@ -440,10 +440,11 @@
+         goto next_segment;
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
++      int64_t min_l = pi[min_m];
++      int64_t leaves = l - min_l;
+       sieve.init_count_method(leaves, max_stop);
+ 
+-      sum += D_pq_avx2(xp, low, phi[b], l, min_m, primes, sieve);
++      sum += D_pq_avx2(xp, low, phi[b], l, min_l, primes, sieve);
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_avx512.hpp
++++ b/src/gourdon/D_avx512.hpp
+@@ -231,7 +231,7 @@
+                        int64_t low,
+                        int64_t phi_b,
+                        int64_t l,
+-                       int64_t min_m,
++                       int64_t min_l,
+                        const Primes& primes,
+                        Sieve& sieve)
+ {
+@@ -240,9 +240,9 @@
+ 
+   if (state.method == COUNT_BLOCK)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_block_avx512(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -250,9 +250,9 @@
+   }
+   else if (state.method == COUNT_PREFIX)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_prefix_avx512(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -260,7 +260,7 @@
+   }
+   else if (state.method == COUNT_SCAN)
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_scan_avx512(xpq - low, state);
+@@ -270,7 +270,7 @@
+   }
+   else
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_counter_avx512(xpq - low);
+@@ -483,10 +483,11 @@
+         goto next_segment;
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
++      int64_t min_l = pi[min_m];
++      int64_t leaves = l - min_l;
+       sieve.init_count_method(leaves, max_stop);
+ 
+-      sum += D_pq_avx512(xp, low, phi[b], l, min_m, primes, sieve);
++      sum += D_pq_avx512(xp, low, phi[b], l, min_l, primes, sieve);
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }
+--- a/src/gourdon/D_default.hpp
++++ b/src/gourdon/D_default.hpp
+@@ -122,7 +122,7 @@
+                         int64_t low,
+                         int64_t phi_b,
+                         int64_t l,
+-                        int64_t min_m,
++                        int64_t min_l,
+                         const Primes& primes,
+                         Sieve& sieve)
+ {
+@@ -131,9 +131,9 @@
+ 
+   if (state.method == COUNT_BLOCK)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_block(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -141,9 +141,9 @@
+   }
+   else if (state.method == COUNT_PREFIX)
+   {
+-    for (; primes[l] > min_m; l--)
+-    {
+-      int64_t xpq = fast_div64(xp, primes[l]);
++    for (int64_t j = min_l + 1; j <= l; j++)
++    {
++      int64_t xpq = fast_div64(xp, primes[j]);
+       int64_t count = sieve.count_prefix(xpq - low);
+       int64_t phi_xpq = phi_b + count;
+       sum += phi_xpq;
+@@ -151,7 +151,7 @@
+   }
+   else if (state.method == COUNT_SCAN)
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_scan(xpq - low, state);
+@@ -161,7 +161,7 @@
+   }
+   else
+   {
+-    for (; primes[l] > min_m; l--)
++    for (; l > min_l; l--)
+     {
+       int64_t xpq = fast_div64(xp, primes[l]);
+       int64_t count = sieve.count_counter(xpq - low);
+@@ -364,10 +364,11 @@
+         goto next_segment;
+ 
+       int64_t max_stop = min(fast_div(xp, min_m + 1), high - 1) - low;
+-      int64_t leaves = l - pi[min_m];
++      int64_t min_l = pi[min_m];
++      int64_t leaves = l - min_l;
+       sieve.init_count_method(leaves, max_stop);
+ 
+-      sum += D_pq_default(xp, low, phi[b], l, min_m, primes, sieve);
++      sum += D_pq_default(xp, low, phi[b], l, min_l, primes, sieve);
+       phi[b] += sieve.get_total_count();
+       sieve.cross_off(prime, b);
+     }

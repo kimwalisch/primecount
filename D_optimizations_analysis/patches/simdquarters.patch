@@ -1,0 +1,75 @@
+--- a/src/sieve/Sieve.cpp
++++ b/src/sieve/Sieve.cpp
+@@ -45,6 +45,10 @@
+ #include <stdint.h>
+ #include <algorithm>
+ #include <cmath>
++
++#if defined(__SSE2__)
++  #include <emmintrin.h>
++#endif
+ 
+ #if defined(ENABLE_MULTIARCH_AVX512_VPOPCNT)
+   #include <cpu_supports_avx512_vpopcnt.hpp>
+@@ -309,11 +313,61 @@
+   // 1 leaf per 8 blocks.
+   if (counter_.log2_dist == 6 && uint64_t(leaves) * 8 >= counter_size_)
+   {
++#if defined(__SSE2__)
++    uint64_t q = (last + 1) / 4;
++    auto* out = counter_.prefix.data();
++    const auto* in = counter_.counter.data();
++    uint32_t initial[4] = {};
++    for (uint64_t k = 1; k < 4; k++)
++    {
++      uint32_t part = 0;
++      for (uint64_t i = (k - 1) * q; i < k * q; i++)
++        part += in[i];
++      initial[k] = initial[k - 1] + part;
++    }
++
++    __m128i carry[4];
++    for (int k = 0; k < 4; k++)
++      carry[k] = _mm_set1_epi32(initial[k]);
++
++    uint64_t i = 0;
++    for (; i + 8 <= q; i += 8)
++      for (int k = 0; k < 4; k++)
++      {
++        uint64_t j = k * q + i;
++        __m128i lo = _mm_loadu_si128((const __m128i*) (in + j));
++        __m128i hi = _mm_loadu_si128((const __m128i*) (in + j + 4));
++        __m128i x = _mm_packs_epi32(lo, hi);
++        __m128i inc = _mm_add_epi16(x, _mm_slli_si128(x, 2));
++        inc = _mm_add_epi16(inc, _mm_slli_si128(inc, 4));
++        inc = _mm_add_epi16(inc, _mm_slli_si128(inc, 8));
++        __m128i exc = _mm_sub_epi16(inc, x);
++        __m128i zero = _mm_setzero_si128();
++        lo = _mm_add_epi32(_mm_unpacklo_epi16(exc, zero), carry[k]);
++        hi = _mm_add_epi32(_mm_unpackhi_epi16(exc, zero), carry[k]);
++        _mm_storeu_si128((__m128i*) (out + j), lo);
++        _mm_storeu_si128((__m128i*) (out + j + 4), hi);
++        __m128i tail = _mm_unpackhi_epi16(inc, zero);
++        carry[k] = _mm_add_epi32(carry[k], _mm_shuffle_epi32(tail, 255));
++      }
++
++    for (uint64_t k = 0; k < 4; k++)
++    {
++      uint32_t n = _mm_cvtsi128_si32(carry[k]);
++      uint64_t end = k == 3 ? last + 1 : (k + 1) * q;
++      for (uint64_t j = k * q + i; j < end; j++)
++      {
++        out[j] = n;
++        n += in[j];
++      }
++    }
++#else
+     for (uint64_t i = 0; i <= last; i++)
+     {
+       counter_.prefix[i] = uint32_t(sum);
+       sum += counter_[i];
+     }
++#endif
+ 
+     countState.method = COUNT_BLOCK;
+     return;

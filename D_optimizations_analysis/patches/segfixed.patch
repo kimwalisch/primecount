@@ -1,0 +1,31 @@
+--- a/src/LoadBalancerS2.cpp
++++ b/src/LoadBalancerS2.cpp
+@@ -25,7 +25,7 @@
+ ///        per thread in order to prevent 1 thread from running much
+ ///        longer than all the other threads.
+ ///
+-/// Copyright (C) 2026 Kim Walisch, <kim.walisch@gmail.com>
++/// Copyright (C) 2027 Kim Walisch, <kim.walisch@gmail.com>
+ ///
+ /// This file is distributed under the BSD License. See the COPYING
+ /// file in the top level directory.
+@@ -85,7 +85,8 @@
+     // for each new chunk which rebalances the counters.
+     // Therefore we limit the number of segments here.
+     int64_t segments = 100;
+-    int64_t segment_size = L1_segment_size;
++    int64_t segment_size = x <= pstd::numeric_limits<uint64_t>::max()
++                         ? (64 << 10) * numbers_per_byte : L1_segment_size;
+     segment_size = min(segment_size, sieve_limit);
+     segment_size = min(segment_size, max_segment_size);
+     segment_size = Sieve::align_segment_size(segment_size);
+@@ -147,7 +148,8 @@
+   int64_t segment_size = segment_data & 0xffffffff;
+   int64_t segments = segment_data >> 32;
+ 
+-  if (thread.low > max_low)
++  if (thread.low > max_low &&
++      !(threads_ == 1 && !is_print_ && segment_size <= (64 << 10) * numbers_per_byte))
+   {
+     // Try setting max_low_ = thread.low
+     bool updated_max_low = max_low_.compare_exchange_strong(
