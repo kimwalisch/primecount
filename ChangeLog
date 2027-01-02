@@ -1,6 +1,6 @@
-Changes in primecount-9.2, 2027-01-01
+Changes in primecount-9.2, 2027-01-02
 
-* D_*.hpp: Calculate the leaf positions 8 leaves ahead of the counting, 1.04x faster D(x) on ARM64.
+* D_*.hpp: Calculate the leaf positions 8 leaves ahead of the counting, 1.04x faster D(x) on ARM64 and 1.12x on x64.
 * lookup_tables.hpp: Align first_words to its size, fixes up to 1.37x slower D(x) on ARM64 if it crosses a page boundary.
 * count_*.hpp: Use one header per SIMD instruction set, replace the SIEVE_COUNT_* macros with inline methods.
 * count_*.hpp: Add count_scan() which counts very dense hard special leaves without the counter array, 1.07x faster D(x) on ARM64.

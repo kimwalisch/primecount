@@ -115,7 +115,8 @@ ALWAYS_INLINE uint32_t mask8_avx2(const uint32_t* factor_table,
 /// Compute the contribution of the next m_count special leaves
 /// that are composed of a prime and a square free number.
 /// The positions (xp/m - low) are calculated 8 leaves ahead of
-/// the counting, see sum_pm_default() in D_default.hpp.
+/// the counting, see sum_pm_default() in D_default.hpp. On AMD
+/// Zen 2 this is also faster for count_counter().
 ///
 template <CountMethod METHOD, typename T, typename Index, typename FactorTable>
 #if defined(ENABLE_MULTIARCH_AVX2)
@@ -130,7 +131,7 @@ NOINLINE T sum_pm_avx2(T xp,
                        const FactorTable& factor,
                        Sieve& sieve)
 {
-  std::size_t distance = (METHOD == COUNT_COUNTER) ? m_count : 8;
+  constexpr std::size_t distance = 8;
   std::size_t n = min(m_count, distance);
 
   NO_UNROLL_LOOP
